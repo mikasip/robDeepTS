@@ -1,0 +1,36 @@
+Package: robDeepTS
+Title: Robust Deep Learning for Time Series Forecasting and Outlier Detection
+Version: 0.1.0
+Authors@R: person("Mika", "Sipilä", email = "mika.e.sipila@jyu.fi",
+           role = c("aut", "cre"), comment = c(ORCID = "0000-0002-5912-840X")),
+    person("Klaus", "Nordhausen", role = "aut",
+           comment = c(ORCID = "0000-0002-3758-8501")),
+    person("Sara", "Taskinen", role = "aut",
+           comment = c(ORCID = "0000-0001-9470-7258")),
+    person("Christophe", "Croux", role = "aut",
+           comment = c(ORCID = "0000-0003-2912-3437"))       
+Description: Robust deep learning tools for univariate time series forecasting
+    and residual-based outlier detection using long short-term memory networks
+    (LSTM; Hochreiter and Schmidhuber, 1997, <doi:10.1162/neco.1997.9.8.1735>), gated recurrent units
+    (GRU; Cho et al., 2014, <doi:10.3115/v1/W14-4012>), and temporal convolutional networks
+    (TCN; Bai et al., 2018, <doi:10.48550/arXiv.1803.01271>). Includes robust scaling, loss
+    functions, and iterative residual-based cleaning.
+License: GPL-3
+Encoding: UTF-8
+Imports:
+    graphics,
+    keras3,
+    Rdpack,
+    stats,
+    tensorflow,
+    utils,
+    zoo
+RdMacros: Rdpack
+Suggests:
+    knitr,
+    rmarkdown,
+    testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.1
+Roxygen: list(markdown = TRUE)

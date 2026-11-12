@@ -1,0 +1,161 @@
+---
+title: "robDeepTS: Robust Deep Learning for Time Series Forecasting and Outlier Detection"
+output: rmarkdown::html_vignette
+bibliography: ../inst/REFERENCES.bib
+link-citations: true
+vignette: >
+  %\VignetteIndexEntry{robDeepTS: Robust Deep Learning for Time Series Forecasting and Outlier Detection}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+## Models and robustness
+
+The package turns a univariate series into overlapping windows: each input
+contains `lag` past observations and its target contains the following
+`horizon` values. LSTM cells use input, forget, and output gates to update a
+cell state and regulate which information is carried through time
+[@HochreiterSchmidhuber1997]. GRUs use reset and update gates to control their
+hidden state without maintaining a separate cell state
+[@cho2014gru]. TCNs use residual blocks of causal, dilated convolutions: causal
+padding prevents use of future values, dilation expands the receptive field,
+and residual connections carry representations through the convolutional
+stack [@bai2018tcn]. In the TCN, the last time-step output is used for
+prediction, so its receptive field should cover the desired history. For `B`
+blocks and kernel size `k`, the maximum receptive field is
+`1 + 2 * (k - 1) * (2^B - 1)`. All three models use a dense head to predict the
+full horizon at once.
+
+The shared trainer, `rob_nn()`, offers three complementary controls:
+
+1. **Scaling:** `"robust"` uses the training median and MAD; `"norm"` uses
+   the mean and standard deviation. These statistics are kept fixed for
+   validation, forecasts, and detection.
+2. **Loss:** Huber loss is quadratic for small errors and linear for large
+   ones, while Tukey's biweight bounds the contribution of large errors.
+   `"mse"` and `"mae"` are also available. Robust scaling alone does not make
+   the loss robust: the default loss is `"mse"`.
+3. **Cleaning:** after an initial fit, each pass predicts the original
+   observations using the previous pass's histories. Residuals are scaled by
+   their MAD around zero and modified by a Hampel function before being added
+   back to the predictions. The resulting series supplies both the inputs and
+   targets for the next fit; the initial `lag` values remain unchanged. The
+   default is nine passes, so set `n_cleaning_steps = 0` to disable cleaning.
+
+The default redescending Hampel function clips residual magnitudes between
+`hampel_k1` and `hampel_k2`, then tapers them to zero at `hampel_k3`. Set
+`redecreasing_hampel_function = FALSE` to clip at `hampel_k1` instead. A
+centered rolling residual MAD can adapt the cleaning scale over time, but
+uses residuals on both sides of each point and is therefore not a causal
+online procedure. For Huber or Tukey loss, `recalculate_huber_delta = TRUE`
+rescales the original loss cutoff by a residual MAD at each cleaning pass.
+These choices can reduce the influence of unusual observations, but genuine
+changes in the series may also be downweighted. See `?rob_nn` for the
+parameters and their precise behavior.
+
+For model selection, a separate `val_data` time series is preferable to a
+random `validation_split`: overlapping windows can share observations across
+the random split. Validation early stopping monitors MSE, even when training
+uses another loss. Forecast evaluation should use observations held out after
+the training period, not the in-sample fitted residuals used for cleaning.
+
+## Simulated forecasting
+
+This example uses a slowly changing AR process with a smooth trend. The neural
+networks need a working TensorFlow installation; training results can vary
+across hardware and TensorFlow versions. The small number of epochs keeps the
+example short, not necessarily accurate.
+
+```{r}
+library(robDeepTS)
+set.seed(2026)
+n <- 200
+h <- 10
+tt <- seq_len(n + h)
+noise <- rnorm(n + h, sd = 0.6)
+y <- numeric(n + h)
+y[1] <- noise[1]
+for (i in 2:length(y)) {
+  y[i] <- (0.4 + 0.2 * cos(2 * pi * i / (n + h))) * y[i - 1] + noise[i]
+}
+y <- y + 2 * cos(2 * pi * tt / (n + h))
+train_clean <- y[1:n]
+train <- train_clean
+train[c(n - 3, n)] <- train[c(n - 3, n)] + c(2.5, 3)
+plot(tt[1:n], train, type = "l", xlab = "Time", ylab = "Value")
+points(c(n - 3, n), train[c(n - 3, n)], col = "red", pch = 19)
+```
+
+Fit the same architecture with ordinary and robust settings. The baseline uses
+mean/standard-deviation scaling, MSE and no cleaning; the robust version uses
+median/MAD scaling, Huber loss and one cleaning pass. More cleaning steps,
+`loss = "tukey_biweight"`, and the `hampel_k1`, `hampel_k2`, and `hampel_k3`
+arguments provide other choices.
+
+```{r}
+ordinary <- LSTM(train, lag = 8, hidden_units = 8, dropouts = 0,
+                 stand_method = "norm", loss = "mse", n_cleaning_steps = 0,
+                 n_epochs = 3, verbose = 0, seed = 17)
+robust <- LSTM(train, lag = 8, hidden_units = 8, dropouts = 0,
+               stand_method = "robust", loss = "huber", n_cleaning_steps = 1,
+               n_epochs = 3, verbose = 0, seed = 17)
+ordinary
+summary(robust)
+```
+
+Forecasts default to the training tail: the robust model uses the cleaned tail.
+You can instead provide a `history` vector, in original units. Forecasts longer
+than the trained `horizon` are formed by recursively chaining prediction blocks.
+
+```{r}
+forecast <- data.frame(
+  observed = y[n + seq_len(h)],
+  ordinary = predict(ordinary, steps_ahead = h),
+  robust = predict(robust, steps_ahead = h)
+)
+forecast
+colMeans(abs(forecast[c("ordinary", "robust")] - forecast$observed))
+```
+
+`GRU()` and `TCN()` accept the same shared training controls. For example:
+
+```{r eval=FALSE}
+gru <- GRU(train, lag = 8, hidden_units = 8, dropouts = 0,
+           loss = "huber", n_cleaning_steps = 1)
+tcn <- TCN(train, lag = 8, hidden_units = c(8, 8), dropouts = c(0, 0),
+           loss = "tukey_biweight", n_cleaning_steps = 1)
+```
+
+## Residual-based detection
+
+For detection, generate a separate series and add relatively small deviations.
+The first `lag` observations provide context and are not scored. A threshold of
+2.5 means 2.5 times the training residual MAD, not a significance level. New
+data are scored using their own uncleaned history and the training residual
+scale; neither the model nor the scale is refitted.
+
+```{r}
+set.seed(2027)
+detection_data <- train_clean
+added <- c(60, 110, 160)
+detection_data[added] <- detection_data[added] + c(1.7, -1.7, 1.7)
+ordinary_flags <- detect_outliers(ordinary, threshold = 2.5, data = detection_data)
+robust_flags <- detect_outliers(robust, threshold = 2.5, data = detection_data)
+data.frame(index = added,
+           ordinary = ordinary_flags$outlier[added],
+           robust = robust_flags$outlier[added])
+plot(detection_data, type = "l", xlab = "Time", ylab = "Value")
+points(added, detection_data[added], col = "orange", pch = 19)
+points(robust_flags$index[which(robust_flags$outlier)],
+       robust_flags$observation[which(robust_flags$outlier)], col = "red", pch = 1)
+```
+
+Orange points are the injected deviations; red circles are robust-model flags.
+This single simulated example does not establish that either method detects
+outliers better. Tuning the threshold changes the sensitivity and false alarm
+rate. With no `data` argument, `detect_outliers(robust, threshold = 2.5)` scores
+the original training observations, using cleaned training histories.
