@@ -20,11 +20,14 @@ detection.
 \insertAllCited{}
 }
 \author{
-\strong{Maintainer}: Mika Sipilä \email{mika.e.sipila@jyu.fi}
+\strong{Maintainer}: Mika Sipilä \email{mika.e.sipila@jyu.fi} (\href{https://orcid.org/0000-0002-5912-840X}{ORCID})
 
 Authors:
 \itemize{
-  \item Mika Sipilä \email{mika.e.sipila@jyu.fi}
+  \item Mika Sipilä \email{mika.e.sipila@jyu.fi} (\href{https://orcid.org/0000-0002-5912-840X}{ORCID})
+  \item Klaus Nordhausen (\href{https://orcid.org/0000-0002-3758-8501}{ORCID})
+  \item Sara Taskinen (\href{https://orcid.org/0000-0001-9470-7258}{ORCID})
+  \item Christophe Croux (\href{https://orcid.org/0000-0003-2912-3437}{ORCID})
 }
 
 }

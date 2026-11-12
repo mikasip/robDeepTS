@@ -3,13 +3,13 @@
 #' Fit a univariate gated recurrent unit (GRU) network, optionally using robust
 #' scaling, loss, and iterative cleaning.
 #'
-#' A GRU processes an ordered sequence one time step at a time and carries a
+#' A GRU \insertCite{cho2014gru}{robDeepTS} processes an ordered sequence one
+#' time step at a time and carries a
 #' hidden state forward. Its reset gate controls how much of the previous
 #' state contributes to a candidate update; its update gate controls how much
 #' of that candidate replaces the existing state. This lets the unit retain
 #' useful context or adapt it as new observations arrive, without the separate
-#' cell state used by an LSTM
-#' \insertCite{cho2014gru;textual}{robDeepTS}. The simpler state and gating structure can be a
+#' cell state used by an LSTM. The simpler state and gating structure can be a
 #' useful alternative when a recurrent model is desired with fewer moving
 #' parts, while still allowing information to persist across time. Neither
 #' architecture is universally preferable, so compare them on temporally

@@ -42,10 +42,9 @@ Fit a univariate long short-term memory (LSTM) network, optionally using
 robust scaling, loss, and iterative cleaning.
 }
 \details{
-An LSTM processes an ordered sequence one time step at a time, carrying a
+An LSTM \insertCite{HochreiterSchmidhuber1997}{robDeepTS} processes an ordered sequence one time step at a time, carrying a
 learned state forward so later predictions can depend on earlier values.
-Its cell state is an explicit path for information across the sequence
-\insertCite{HochreiterSchmidhuber1997;textual}{robDeepTS}.
+Its cell state is an explicit path for information across the sequence.
 Three gates regulate this path: the forget gate controls what to retain,
 the input gate controls what new information to write, and the output gate
 controls what part of the state to expose as the hidden output. This design

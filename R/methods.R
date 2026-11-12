@@ -82,7 +82,7 @@ plot.robnn <- function(x, threshold = NULL, xlab = "Index", ylab = "Value", ...)
     invisible(x)
 }
 
-#' Detect observations with large one-step residuals
+#' Detect outliers with large one-step residuals
 #'
 #' Score training or independent observations using one-step prediction
 #' residuals standardized by the fitted residual MAD.

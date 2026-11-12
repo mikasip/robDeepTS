@@ -2,7 +2,7 @@
 % Please edit documentation in R/methods.R
 \name{detect_outliers}
 \alias{detect_outliers}
-\title{Detect observations with large one-step residuals}
+\title{Detect outliers with large one-step residuals}
 \usage{
 detect_outliers(object, threshold, data = NULL)
 }

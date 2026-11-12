@@ -119,16 +119,16 @@ The robustness options are intended to reduce the influence of unusual
 observations on a fitted forecasting model. Robust scaling puts the series
 on a scale based on its median and median absolute deviation (MAD), while a
 robust loss can reduce the contribution of large forecast errors. Optional
-iterative cleaning uses one-step residuals and a Hampel function to limit
+iterative cleaning uses one-step residuals and a Hampel function
+\insertCite{redescending_m_estimators}{robDeepTS} to limit
 or remove the residual contribution of extreme observations, then refits
 the model to the adjusted series. Together, these steps can make fitting
 less sensitive to outliers; they do not identify every outlier or guarantee
 improved forecasts, and genuine abrupt changes can also be downweighted.
 The \code{"mse"} loss is a conventional, non-robust squared-error option;
 \code{"mae"} uses absolute error, \code{"huber"} transitions from squared to absolute
-error \insertCite{Huber1964;textual}{robDeepTS}, and \code{"tukey_biweight"}
-bounds the contribution of sufficiently large errors
-\insertCite{redescending_m_estimators;textual}{robDeepTS}.
+error \insertCite{Huber1964}{robDeepTS}, and \code{"tukey_biweight"}
+bounds the contribution of sufficiently large errors.
 
 Training windows contain \code{lag} past values and the following \code{horizon}
 targets. The selected model architecture maps each window to the future

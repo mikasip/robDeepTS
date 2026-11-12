@@ -3,14 +3,14 @@
 #' Fit a univariate temporal convolutional network (TCN), optionally using
 #' robust scaling, loss, and iterative cleaning.
 #'
-#' A TCN models an ordered series with one-dimensional convolutions rather
+#' A TCN \insertCite{bai2018tcn}{robDeepTS} models an ordered series with 
+#' one-dimensional convolutions rather
 #' than a recurrent state. Causal padding restricts each convolutional output
 #' to the current and earlier positions, so no future observation is used to
 #' form a representation at a given time. Dilated convolutions space their
 #' filters across the input: increasing dilation by block expands the history
 #' that can influence the output without needing a very deep network.
-#' This causal, dilated design is used in temporal convolutional networks
-#' \insertCite{bai2018tcn;textual}{robDeepTS}.
+#' This causal, dilated design is used in temporal convolutional networks.
 #' Convolutions can process positions in parallel during training, which can
 #' be useful when a fixed input window and efficient sequence computation are
 #' preferred. The receptive field is finite, however, so it must be large

@@ -1,0 +1,44 @@
+\nonstopmode{}
+\documentclass[a4paper]{book}
+\usepackage[times,inconsolata,hyper]{Rd}
+\usepackage{makeidx}
+\makeatletter\@ifl@t@r\fmtversion{2018/04/01}{}{\usepackage[utf8]{inputenc}}\makeatother
+% \usepackage{graphicx} % @USE GRAPHICX@
+\makeindex{}
+\begin{document}
+\chapter*{}
+\begin{center}
+{\textbf{\huge Package `robDeepTS'}}
+\par\bigskip{\large \today}
+\end{center}
+\ifthenelse{\boolean{Rd@use@hyper}}{\hypersetup{pdftitle = {robDeepTS: Robust Deep Learning for Time Series Forecasting and Outlier Detection}}}{}
+\ifthenelse{\boolean{Rd@use@hyper}}{\hypersetup{pdfauthor = {Mika Sipilä; Klaus Nordhausen; Sara Taskinen; Christophe Croux}}}{}
+\begin{description}
+\raggedright{}
+\item[Title]\AsIs{Robust Deep Learning for Time Series Forecasting and Outlier Detection}
+\item[Version]\AsIs{0.1.0}
+\item[Description]\AsIs{Robust deep learning tools for univariate time series forecasting
+and residual-based outlier detection using long short-term memory networks
+(LSTM; Hochreiter and Schmidhuber, 1997, <}\Rhref{https://doi.org/10.1162/neco.1997.9.8.1735}{doi:10.1162/neco.1997.9.8.1735}\AsIs{>), gated recurrent units
+(GRU; Cho et al., 2014, <}\Rhref{https://doi.org/10.3115/v1/W14-4012}{doi:10.3115/v1/W14-4012}\AsIs{>), and temporal convolutional networks
+(TCN; Bai et al., 2018, <}\Rhref{https://doi.org/10.48550/arXiv.1803.01271}{doi:10.48550/arXiv.1803.01271}\AsIs{>). Includes robust scaling, loss
+functions, and iterative residual-based cleaning.}
+\item[License]\AsIs{GPL-3}
+\item[Encoding]\AsIs{UTF-8}
+\item[Imports]\AsIs{graphics,
+keras3,
+Rdpack,
+stats,
+tensorflow,
+utils,
+zoo}
+\item[RdMacros]\AsIs{Rdpack}
+\item[Suggests]\AsIs{knitr,
+rmarkdown,
+testthat (>= 3.0.0)}
+\item[VignetteBuilder]\AsIs{knitr}
+\item[Config/testthat/edition]\AsIs{3}
+\item[Config/roxygen2/version]\AsIs{8.1.1}
+\item[Roxygen]\AsIs{list(markdown = TRUE)}
+\end{description}
+\Rdcontents{Contents}
