@@ -38,8 +38,8 @@
 #' @references
 #' \insertAllCited{}
 #'
-#' @param data Finite numeric vector of observations, of length at least
-#'   `lag + horizon`.
+#' @param data Univariate numeric series; see [rob_nn()] for supported
+#'   classes and minimum length.
 #' @param lag Positive integer number of past observations per input window.
 #' @param horizon Positive integer number of future values predicted per window.
 #' @param hidden_units Positive integer vector giving the filter count in each

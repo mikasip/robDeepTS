@@ -11,8 +11,8 @@ rob_nn(
   horizon = 1,
   val_data = NULL,
   loss = "huber",
-  huber_delta = 1,
-  n_epochs = 100,
+  huber_delta = 2,
+  n_epochs = 20,
   batch_size = 64,
   verbose = 1,
   hampel_k1 = 2,
@@ -20,7 +20,7 @@ rob_nn(
   hampel_k3 = 4,
   recalculate_huber_delta = TRUE,
   tukey_c = 4.685,
-  n_cleaning_steps = 9,
+  n_cleaning_steps = 7,
   cleaning_sliding_window = FALSE,
   cleaning_sliding_window_width = 50,
   clear_weights_at_cleaning = FALSE,
@@ -35,8 +35,8 @@ rob_nn(
 )
 }
 \arguments{
-\item{data}{Finite numeric vector of observations of length at least
-\code{lag + horizon}.}
+\item{data}{A univariate numeric vector, \code{ts}, \code{zoo}, \code{xts}, or tsibble
+series of length at least \code{lag + horizon}, with no missing values.}
 
 \item{model_constructor}{Function called as \code{model_constructor(lag, horizon)}
 that returns an uncompiled keras3 model with input shape \verb{(lag, 1)} and
@@ -92,8 +92,8 @@ mean and standard deviation. The selected scale must be positive.}
 windows used for validation. Cannot be combined with \code{val_data}.}
 
 \item{lr_start, lr_end}{Positive initial and final learning rates for Adam's
-polynomial decay schedule. When a robust loss cutoff is recalculated, the
-refit is recompiled with a constant learning rate of \code{lr_end}.}
+polynomial decay schedule. Each cleaning refit restarts Adam at the
+constant learning rate \code{lr_end}, for every loss.}
 
 \item{steps}{Positive integer number of optimizer steps in the initial
 polynomial decay schedule.}

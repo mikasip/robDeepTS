@@ -88,12 +88,44 @@ predict_windows <- function(object, histories, steps_ahead) {
 #' @export
 predict.robnn <- function(object, steps_ahead = object$horizon, history = NULL, ...) {
   validate_integer(steps_ahead, "steps_ahead", 1)
+  ts_info <- NULL
   if (is.null(history)) {
     d <- if (is.null(object$cleaned_data)) object$data else object$cleaned_data
     history <- tail(d, object$lag) * object$scale_data + object$location_data   # back to raw units
+    ts_info <- object$tsp
+  } else {
+    history_series <- extract_series(history, "history", object$lag)
+    history <- history_series$values
+    ts_info <- history_series$tsp
   }
   validate_series(history, "history", object$lag)
-  predict_windows(object, matrix(tail(history, object$lag), nrow = 1), steps_ahead)[1, ]
+  result <- predict_windows(object, matrix(tail(history, object$lag), nrow = 1), steps_ahead)[1, ]
+  if (!is.null(ts_info)) {
+    result <- stats::ts(result, start = ts_info[2L] + 1 / ts_info[3L], frequency = ts_info[3L])
+  }
+  result
+}
+
+score_causal <- function(object, data, history, clean) {
+  lag <- object$lag
+  if (!clean) {
+    windows <- make_xy((c(history, data) - object$location_data) / object$scale_data, lag, 1)$X
+    fitted <- as.matrix(predict(object$model, windows, batch_size = 1024, verbose = 0))[, 1L]
+    return(fitted * object$scale_data + object$location_data)
+  }
+  buffer <- (history - object$location_data) / object$scale_data
+  scaled <- (data - object$location_data) / object$scale_data
+  fitted <- numeric(length(data))
+  hp <- if (object$redecreasing) hampel2 else hampel1
+  for (i in seq_along(data)) {
+    fitted[i] <- as.array(object$model(array(buffer, dim = c(1L, lag, 1L)),
+                                       training = FALSE))[1L, 1L]
+    resid <- (scaled[i] - fitted[i]) / object$resid_scale
+    value <- fitted[i] + hp(resid, object$hampel_pars[1L],
+                            object$hampel_pars[2L], object$hampel_pars[3L]) * object$resid_scale
+    buffer <- c(tail(buffer, lag - 1L), value)
+  }
+  fitted * object$scale_data + object$location_data
 }
 
 # One-step predictions (scaled space) for new raw observations following the training data.

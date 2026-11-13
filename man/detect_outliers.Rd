@@ -4,19 +4,34 @@
 \alias{detect_outliers}
 \title{Detect outliers with large one-step residuals}
 \usage{
-detect_outliers(object, threshold, data = NULL)
+detect_outliers(
+  object,
+  threshold,
+  data = NULL,
+  backcast = TRUE,
+  clean_history = TRUE
+)
 }
 \arguments{
 \item{object}{A fitted \code{robnn} model.}
 
 \item{threshold}{Positive finite absolute standardized-residual threshold.}
 
-\item{data}{Optional independent finite numeric vector of length at least
-\code{object$lag + 1}; defaults to the original training series.}
+\item{data}{Optional independent univariate series of length at least
+\code{object$lag + 1}; defaults to the original training series. See \code{\link[=rob_nn]{rob_nn()}}
+for supported classes.}
+
+\item{backcast}{Whether to fit a reversed-series model to construct an
+initial history and score the first \code{lag} observations. Default \code{TRUE}.}
+
+\item{clean_history}{Whether to Hampel-clean observations before using them
+in later windows for independent data and backcasted initial observations.
+Default \code{TRUE}.}
 }
 \value{
 A data frame with \code{index}, \code{observation}, \code{fitted}, \code{residual},
-\code{standardized_residual}, and logical \code{outlier} columns.
+\code{standardized_residual}, and logical \code{outlier} columns. A \code{time} column is
+also included for time-indexed input.
 }
 \description{
 Score training or independent observations using one-step prediction
@@ -26,26 +41,38 @@ residuals standardized by the fitted residual MAD.
 An observation is flagged if its absolute standardized residual is strictly
 greater than \code{threshold}. The MAD is calculated around zero, with the
 default MAD consistency factor. The threshold is not a significance level
-or a guaranteed false-positive rate. The first \code{lag} observations provide
-history and have missing fitted values, residuals, scores, and flags.
+or a guaranteed false-positive rate. With \code{backcast = FALSE}, the first
+\code{lag} observations provide history and are not scored.
 
 By default, the original training observations are scored against in-sample
 fitted values. If cleaning was performed, fitted values use cleaned training
 histories but residuals compare them with original observations. This is an
 in-sample diagnostic, not a test-set performance estimate.
 
-If \code{data} is supplied, it is treated as an independent series: its own
-previous, uncleaned values supply the input windows, not the training tail.
-The model and residual scale are not refitted. With rolling scales, training
-scores use the corresponding rolling MADs and independent data use the
-last training residual MAD.
+If \code{data} is supplied, it is treated as an independent series, not as a
+continuation of the training tail. By default, each new residual is
+Hampel-adjusted before the observation is used in later prediction windows.
+Set \code{clean_history = FALSE} to use the original observations instead.
+The forward model and residual scale are not refitted. With rolling scales,
+training scores use the corresponding rolling MADs; independent data and
+the backcasted initial observations use the last training residual MAD.
+
+With \code{backcast = TRUE}, an additional model with the original fitting
+settings is trained on the reversed series. Its forecasts provide a
+synthetic history before the first observation. The forward model then scores
+the initial observations using that history. This adds a full model fit and
+uses future observations to construct the initial history, so it is an
+in-sample, non-causal diagnostic, not online detection. Earlier fitted
+objects without stored fitting settings require \code{backcast = FALSE}. For
+training data, later scores remain the original in-sample diagnostics: they
+do not use the separately cleaned backcasted initial observations.
 }
 \examples{
 \dontrun{
 set.seed(1)
 x <- as.numeric(arima.sim(list(ar = 0.6), n = 150))
 fit <- LSTM(x, lag = 10, n_epochs = 10, n_cleaning_steps = 1, verbose = 0)
-flags <- detect_outliers(fit, threshold = 3)
+flags <- detect_outliers(fit, threshold = 3, backcast = FALSE)
 flags[which(flags$outlier), ]
 }
 }

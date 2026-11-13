@@ -17,8 +17,8 @@ TCN(
 )
 }
 \arguments{
-\item{data}{Finite numeric vector of observations, of length at least
-\code{lag + horizon}.}
+\item{data}{Univariate numeric series; see \code{\link[=rob_nn]{rob_nn()}} for supported
+classes and minimum length.}
 
 \item{lag}{Positive integer number of past observations per input window.}
 

@@ -38,13 +38,13 @@ The shared trainer, `rob_nn()`, offers three complementary controls:
 2. **Loss:** Huber loss is quadratic for small errors and linear for large
    ones, while Tukey's biweight bounds the contribution of large errors.
    `"mse"` and `"mae"` are also available. Robust scaling alone does not make
-   the loss robust: the default loss is `"mse"`.
+   the loss robust: the default loss is `"huber"`, with `huber_delta = 2`.
 3. **Cleaning:** after an initial fit, each pass predicts the original
    observations using the previous pass's histories. Residuals are scaled by
    their MAD around zero and modified by a Hampel function before being added
    back to the predictions. The resulting series supplies both the inputs and
    targets for the next fit; the initial `lag` values remain unchanged. The
-   default is nine passes, so set `n_cleaning_steps = 0` to disable cleaning.
+   default is seven passes, so set `n_cleaning_steps = 0` to disable cleaning.
 
 The default redescending Hampel function clips residual magnitudes between
 `hampel_k1` and `hampel_k2`, then tapers them to zero at `hampel_k3`. Set
@@ -133,18 +133,22 @@ tcn <- TCN(train, lag = 8, hidden_units = c(8, 8), dropouts = c(0, 0),
 ## Residual-based detection
 
 For detection, generate a separate series and add relatively small deviations.
-The first `lag` observations provide context and are not scored. A threshold of
-2.5 means 2.5 times the training residual MAD, not a significance level. New
-data are scored using their own uncleaned history and the training residual
-scale; neither the model nor the scale is refitted.
+A threshold of 2.5 means 2.5 times the training residual MAD, not a significance
+level. New observations are Hampel-cleaned before entering subsequent windows;
+set `clean_history = FALSE` to use raw histories. By default, an additional
+reversed-series model is fitted to backcast a history for scoring the first
+`lag` observations. This adds a full fit and uses future data, so it is not
+an online diagnostic. Here `backcast = FALSE` keeps the example short and
+leaves the first `lag` observations unscored. The forward model and its
+residual scale are not refitted on new data.
 
 ```{r}
 set.seed(2027)
 detection_data <- train_clean
 added <- c(60, 110, 160)
 detection_data[added] <- detection_data[added] + c(1.7, -1.7, 1.7)
-ordinary_flags <- detect_outliers(ordinary, threshold = 2.5, data = detection_data)
-robust_flags <- detect_outliers(robust, threshold = 2.5, data = detection_data)
+ordinary_flags <- detect_outliers(ordinary, threshold = 2.5, data = detection_data, backcast = FALSE)
+robust_flags <- detect_outliers(robust, threshold = 2.5, data = detection_data, backcast = FALSE)
 data.frame(index = added,
            ordinary = ordinary_flags$outlier[added],
            robust = robust_flags$outlier[added])
@@ -157,5 +161,5 @@ points(robust_flags$index[which(robust_flags$outlier)],
 Orange points are the injected deviations; red circles are robust-model flags.
 This single simulated example does not establish that either method detects
 outliers better. Tuning the threshold changes the sensitivity and false alarm
-rate. With no `data` argument, `detect_outliers(robust, threshold = 2.5)` scores
+rate. With no `data` argument, `detect_outliers(robust, threshold = 2.5, backcast = FALSE)` scores
 the original training observations, using cleaned training histories.

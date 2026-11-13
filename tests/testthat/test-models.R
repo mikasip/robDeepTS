@@ -28,19 +28,19 @@ test_that("all architectures forecast and support independent detection", {
         expect_length(predict(model, 5), 5)
         expect_true(all(is.finite(predict(model, 3, history = tail(series, 6)))))
         expect_error(predict(model, 0), "steps_ahead")
-        train <- detect_outliers(model, 2)
-        fresh <- detect_outliers(model, 2, series)
+        train <- detect_outliers(model, 2, backcast = FALSE)
+        fresh <- detect_outliers(model, 2, series, backcast = FALSE, clean_history = FALSE)
         expect_equal(names(train), c("index", "observation", "fitted", "residual",
                                      "standardized_residual", "outlier"))
         expect_true(all(is.na(train$outlier[1:4])))
         expect_equal(train$fitted, fresh$fitted, tolerance = 1e-5)
         expect_equal(train$standardized_residual, fresh$standardized_residual, tolerance = 1e-5)
         expect_equal(train$outlier[-(1:4)], abs(train$standardized_residual[-(1:4)]) > 2)
-        edge <- detect_outliers(model, abs(train$standardized_residual[10]))
+        edge <- detect_outliers(model, abs(train$standardized_residual[10]), backcast = FALSE)
         expect_false(edge$outlier[10])
         altered <- series
         altered[10] <- altered[10] + 20
-        expect_equal(detect_outliers(model, 2, altered)$fitted[10], fresh$fitted[10], tolerance = 1e-5)
+        expect_equal(detect_outliers(model, 2, altered, backcast = FALSE, clean_history = FALSE)$fitted[10], fresh$fitted[10], tolerance = 1e-5)
         expect_error(detect_outliers(model, 0), "threshold")
         expect_error(detect_outliers(model, 2, 1:4), "data")
         expect_s3_class(summary(model), "summary.robnn")
@@ -61,10 +61,10 @@ test_that("cleaning and robust losses operate with rolling scales", {
         expect_true(all(is.finite(predict(model, 3))))
         cleaned_tail <- tail(model$cleaned_data, model$lag) * model$scale_data + model$location_data
         expect_equal(predict(model, 3), predict(model, 3, history = cleaned_tail))
-        scores <- detect_outliers(model, 2)
+        scores <- detect_outliers(model, 2, backcast = FALSE)
         expect_equal(scores$standardized_residual[-(1:4)], model$scaled_resids)
         expect_equal(scores$observation, series)
-        new <- detect_outliers(model, 2, series)
+        new <- detect_outliers(model, 2, series, backcast = FALSE)
         expect_equal(new$standardized_residual[-(1:4)],
                      new$residual[-(1:4)] / (model$resid_scale * model$scale_data))
         expect_equal(length(model$maes), 1)
@@ -80,6 +80,7 @@ test_that("fixed tuning, validation and single-lag TCN work", {
                  val_data = series[41:55], n_cleaning_steps = 1,
                  n_epochs = 1, verbose = 0, seed = 25)
     expect_true(is.finite(predict(model, 1)))
+    expect_equal(model$backcast_args$val_data, rev(series[41:55]))
     expect_error(TCN(series, lag = 2, hidden_units = 2, dropouts = 0,
                      val_data = series, validation_split = 0.2),
                  "val_data or validation_split")
@@ -102,5 +103,91 @@ test_that("the shared trainer is exported and accepts a custom architecture", {
                     n_epochs = 1, verbose = 0, seed = 71)
     expect_s3_class(model, "robnn")
     expect_length(predict(model, 3), 3)
-    expect_length(detect_outliers(model, 2)$outlier, length(series))
+    expect_length(detect_outliers(model, 2, backcast = FALSE)$outlier, length(series))
+})
+
+test_that("univariate input validation preserves time and reports missing values", {
+    x <- ts(1:10, start = c(2020, 3), frequency = 12)
+    parsed <- robDeepTS:::extract_series(x, "data", 4)
+    expect_equal(parsed$values, as.numeric(x))
+    expect_equal(parsed$time, as.numeric(time(x)))
+    expect_equal(parsed$tsp, tsp(x))
+    expect_error(robDeepTS:::extract_series(c(1, NA, 3), "data", 2), "missing values")
+    expect_error(robDeepTS:::extract_series(c(1, Inf, 3), "data", 2), "non-finite")
+    z <- zoo::zoo(1:10, as.Date("2020-01-01") + 0:9)
+    expect_equal(robDeepTS:::extract_series(z, "data", 2)$time, zoo::index(z))
+    skip_if_not_installed("xts")
+    xt <- xts::xts(1:10, order.by = zoo::index(z))
+    expect_equal(robDeepTS:::extract_series(xt, "data", 2)$values, as.numeric(xt))
+    expect_error(robDeepTS:::extract_series(cbind(xt, xt), "data", 2), "one value column")
+})
+
+test_that("tsibble input must be a single numeric series", {
+    skip_if_not_installed("tsibble")
+    x <- tsibble::as_tsibble(data.frame(time = as.Date("2020-01-01") + 0:9, value = 1:10),
+                             index = time)
+    parsed <- robDeepTS:::extract_series(x, "data", 2)
+    expect_equal(parsed$values, as.numeric(1:10))
+    expect_equal(parsed$time, x$time)
+    keyed <- tsibble::as_tsibble(data.frame(time = rep(as.Date("2020-01-01") + 0:4, 2),
+                                           zone = rep(c("a", "b"), each = 5),
+                                           value = 1:10), key = zone, index = time)
+    expect_error(robDeepTS:::extract_series(keyed, "data", 2), "only one tsibble key")
+    one_key <- keyed[keyed$zone == "a", ]
+    expect_equal(robDeepTS:::extract_series(one_key, "data", 2)$values, as.numeric(1:5))
+    multivariate <- tsibble::as_tsibble(data.frame(time = x$time, x = 1:10, y = 11:20),
+                                       index = time)
+    expect_error(robDeepTS:::extract_series(multivariate, "data", 2), "exactly one numeric")
+    x$value[3] <- NA
+    expect_error(robDeepTS:::extract_series(x, "data", 2), "missing values")
+})
+
+test_that("backcasting and causal new-data cleaning work with fitted models", {
+    skip_without_tensorflow()
+    set.seed(42)
+    x <- ts(as.numeric(stats::arima.sim(list(ar = 0.6), n = 55)),
+            start = c(2020, 1), frequency = 12)
+    model <- LSTM(x, lag = 4, hidden_units = 3, dropouts = 0, l1 = 0, l2 = 0,
+                  n_epochs = 1, n_cleaning_steps = 0, verbose = 0, seed = 12)
+    p <- predict(model, 3)
+    expect_s3_class(p, "ts")
+    expect_equal(as.numeric(time(p)[1]), as.numeric(tail(time(x), 1)) + 1 / 12)
+    p2 <- predict(model, 3, history = tail(x, 10))
+    expect_s3_class(p2, "ts")
+    expect_equal(as.numeric(time(p2)[1]), as.numeric(tail(time(x), 1)) + 1 / 12)
+    expect_false(is.ts(predict(model, 3, history = as.numeric(tail(x, 10)))))
+    train <- detect_outliers(model, 2, backcast = TRUE)
+    expect_equal(train$time, as.numeric(time(x)))
+    expect_true(all(is.finite(train$fitted)))
+    expect_true(all(is.finite(train$standardized_residual)))
+    fresh <- as.numeric(x)
+    baseline <- detect_outliers(model, 2, fresh, backcast = FALSE, clean_history = TRUE)
+    fresh[10] <- fresh[10] + 1000
+    clean <- detect_outliers(model, 2, fresh, backcast = FALSE, clean_history = TRUE)
+    raw <- detect_outliers(model, 2, fresh, backcast = FALSE, clean_history = FALSE)
+    expect_equal(clean$fitted[10], baseline$fitted[10], tolerance = 1e-5)
+    expect_true(any(abs(clean$fitted[11:14] - raw$fitted[11:14]) > 1e-5))
+    expect_true(all(is.na(clean$fitted[1:4])))
+    fresh_scores <- detect_outliers(model, 2, x, backcast = TRUE)
+    expect_equal(fresh_scores$time, as.numeric(time(x)))
+    expect_true(all(is.finite(fresh_scores$fitted)))
+    expect_equal(clean$fitted[1:10], baseline$fitted[1:10], tolerance = 1e-5)
+    old_model <- model
+    old_model$backcast_args <- NULL
+    expect_error(detect_outliers(old_model, 2), "refit it or use backcast = FALSE")
+    expect_length(detect_outliers(old_model, 2, backcast = FALSE)$outlier, length(x))
+})
+
+test_that("cleaning refits restart Adam at lr_end for every loss", {
+    skip_without_tensorflow()
+    set.seed(98)
+    series <- as.numeric(stats::arima.sim(list(ar = 0.4), n = 40))
+    for (loss in c("mse", "mae", "huber", "tukey_biweight")) {
+        model <- LSTM(series, lag = 3, hidden_units = 2, dropouts = 0,
+                      loss = loss, n_epochs = 1, n_cleaning_steps = 1,
+                      recalculate_huber_delta = FALSE, clear_weights_at_cleaning = TRUE,
+                      lr_end = 0.0003, verbose = 0, seed = 98)
+        lr <- as.numeric(model$model$optimizer$learning_rate$numpy())
+        expect_lt(abs(lr - 0.0003), 1e-9)
+    }
 })

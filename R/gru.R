@@ -28,8 +28,8 @@
 #' \insertAllCited{}
 #' @encoding UTF-8
 #'
-#' @param data Finite numeric vector of observations, of length at least
-#'   `lag + horizon`.
+#' @param data Univariate numeric series; see [rob_nn()] for supported
+#'   classes and minimum length.
 #' @param lag Positive integer number of past observations per input window.
 #' @param horizon Positive integer number of future values predicted per window.
 #' @param hidden_units Positive integer vector giving the units in each GRU layer.
@@ -49,7 +49,7 @@
 #' predict(fit, steps_ahead = 5)
 #' }
 #' @export
-GRU <- function(data, lag, horizon = 1, hidden_units = c(32), dropouts = c(FALSE),
+GRU <- function(data, lag, horizon = 1, hidden_units = c(64, 64), dropouts = rep(0, length(hidden_units)),
                 l1 = 0.005, l2 = 0.005, ...) {
     if (length(hidden_units) != length(dropouts)) {
         stop("The length of 'dropouts' must be the same as the length of 'hidden_units'.")

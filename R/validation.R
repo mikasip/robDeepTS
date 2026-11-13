@@ -5,10 +5,50 @@ validate_integer <- function(x, name, minimum) {
 }
 
 validate_series <- function(x, name, minimum) {
-    if (!is.numeric(x) || !is.null(dim(x)) || length(x) < minimum ||
-        any(!is.finite(x)))
-        stop(name, " must be a finite numeric vector of length at least ",
+    if (!is.numeric(x) || !is.null(dim(x)) || length(x) < minimum)
+        stop(name, " must be a univariate numeric series of length at least ",
              minimum, ".", call. = FALSE)
+    if (anyNA(x))
+        stop(name, " contains missing values; interpolate or remove them before fitting or detection.",
+             call. = FALSE)
+    if (any(!is.finite(x)))
+        stop(name, " contains non-finite values.", call. = FALSE)
+}
+
+extract_series <- function(x, name, minimum) {
+    time <- NULL
+    ts_info <- NULL
+    if (inherits(x, "tbl_ts")) {
+        if (!requireNamespace("tsibble", quietly = TRUE))
+            stop("The tsibble package is required for tsibble input.", call. = FALSE)
+        keys <- tsibble::key_vars(x)
+        index <- tsibble::index_var(x)
+        value_names <- setdiff(names(x), c(keys, index))
+        if (nrow(tsibble::key_data(x)) != 1L)
+            stop(name, " must contain only one tsibble key.", call. = FALSE)
+        if (length(value_names) != 1L || !is.numeric(x[[value_names]]))
+            stop(name, " must contain exactly one numeric value column.", call. = FALSE)
+        time <- x[[index]]
+        if (anyNA(time) || is.unsorted(time, strictly = TRUE))
+            stop(name, " must have a non-missing, strictly increasing time index.", call. = FALSE)
+        x <- x[[value_names]]
+    } else if (inherits(x, "zoo")) {
+        time <- zoo::index(x)
+        x <- zoo::coredata(x)
+        if (!is.null(dim(x))) {
+            if (ncol(x) != 1L)
+                stop(name, " must contain exactly one value column.", call. = FALSE)
+            x <- x[, 1L]
+        }
+    } else if (is.ts(x)) {
+        if (!is.null(dim(x)))
+            stop(name, " must be a univariate time series.", call. = FALSE)
+        time <- as.numeric(stats::time(x))
+        ts_info <- stats::tsp(x)
+        x <- as.numeric(x)
+    }
+    validate_series(x, name, minimum)
+    list(values = as.numeric(x), time = time, tsp = ts_info)
 }
 
 check_residual_scale <- function(x) {

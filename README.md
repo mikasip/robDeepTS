@@ -20,6 +20,13 @@ to configure the backend. From the parent directory of this repository:
 install.packages("robDeepTS", repos = NULL, type = "source")
 ```
 
+On Windows, before Python is initialized, the package requests Python 3.10
+through 3.12 from reticulate to avoid incompatible NumPy requirements in
+some TensorFlow and keras3 combinations. This does not replace an explicitly
+selected or already initialized Python environment. If it is incompatible,
+restart R and call `reticulate::py_require(python_version = "3.12")` before
+loading the package, or select a compatible environment explicitly.
+
 ```r
 library(robDeepTS)
 set.seed(42)
@@ -30,15 +37,27 @@ fit <- LSTM(x, lag = 10, loss = "huber", n_cleaning_steps = 2,
 print(fit)
 summary(fit)
 predict(fit, steps_ahead = 5)
-outliers <- detect_outliers(fit, threshold = 3)
+outliers <- detect_outliers(fit, threshold = 3, backcast = FALSE)
 plot(fit, threshold = 3)
 ```
 
 `detect_outliers()` compares one-step residuals with a multiple of their fitted
 MAD scale; it is not a probability or a guaranteed false-positive rate. Training
-data are used by default. Explicit `data` is treated as an independent series:
-its first `lag` observations provide history and cannot be scored. Detection
-uses the fitted model's residual scale, not a scale refitted on new data.
+data are used by default. Explicit `data` is treated as an independent series;
+its observations are Hampel-cleaned before entering subsequent input windows.
+Set `clean_history = FALSE` to use raw observations. By default, detection
+fits an additional reversed-series model to backcast an initial history, so
+the first `lag` observations can also be scored. This is a non-causal
+diagnostic and adds a full model fit. Set `backcast = FALSE` to skip it and
+leave the first `lag` observations unscored. Detection uses the forward fitted
+model's residual scale, not a scale refitted on new data.
+
+The paper-oriented LSTM and GRU defaults use two 64-unit layers, Huber
+`delta = 2`, seven cleaning passes and 20 epochs per fit. Examples explicitly
+reduce training settings to keep them short. Numeric vectors and univariate
+`ts`, `zoo`, `xts`, and tsibble inputs are accepted; missing values must be
+handled before fitting. Forecasts from `ts` training data are returned as
+`ts` objects, and detection includes time indices for time-indexed input.
 
 See the vignette for robust and non-robust configurations and simulated
 forecasting and detection examples. The help pages for `LSTM`, `GRU`, and

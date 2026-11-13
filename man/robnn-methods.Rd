@@ -40,7 +40,9 @@ to the fitted model's \code{horizon}.}
 least \code{lag} observations. Only its last \code{lag} values are used.}
 }
 \value{
-\code{predict()} returns a numeric vector in original units; \code{summary()}
+\code{predict()} returns forecasts in original units as a \code{ts} for \code{ts}
+training data (or an explicitly supplied \code{ts} history), and otherwise a
+numeric vector; \code{summary()}
 returns an object of class \code{summary.robnn}; print and plot methods return
 their input invisibly.
 }

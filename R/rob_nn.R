@@ -57,8 +57,8 @@
 #' Randomly split windows overlap and can leak information between training and
 #' validation; an independent temporal `val_data` series is preferable.
 #'
-#' @param data Finite numeric vector of observations of length at least
-#'   `lag + horizon`.
+#' @param data A univariate numeric vector, `ts`, `zoo`, `xts`, or tsibble
+#'   series of length at least `lag + horizon`, with no missing values.
 #' @param model_constructor Function called as `model_constructor(lag, horizon)`
 #'   that returns an uncompiled keras3 model with input shape `(lag, 1)` and
 #'   output shape `(horizon)`. This function compiles and trains the model.
@@ -93,8 +93,8 @@
 #' @param validation_split Fraction in `[0, 1)` of randomly selected training
 #'   windows used for validation. Cannot be combined with `val_data`.
 #' @param lr_start,lr_end Positive initial and final learning rates for Adam's
-#'   polynomial decay schedule. When a robust loss cutoff is recalculated, the
-#'   refit is recompiled with a constant learning rate of `lr_end`.
+#'   polynomial decay schedule. Each cleaning refit restarts Adam at the
+#'   constant learning rate `lr_end`, for every loss.
 #' @param steps Positive integer number of optimizer steps in the initial
 #'   polynomial decay schedule.
 #' @param model_name Name recorded for display in the fitted object.
@@ -123,16 +123,18 @@
 #' }
 #' @export
 rob_nn <- function(data, model_constructor, lag, horizon = 1, val_data = NULL, loss = "huber",
-    huber_delta = 1, n_epochs = 100, batch_size = 64, verbose = 1, hampel_k1 = 2,
+    huber_delta = 2, n_epochs = 20, batch_size = 64, verbose = 1, hampel_k1 = 2,
     hampel_k2 = 3, hampel_k3 = 4, recalculate_huber_delta = TRUE, tukey_c = 4.685,
-    n_cleaning_steps = 9, cleaning_sliding_window = FALSE, cleaning_sliding_window_width = 50,
+    n_cleaning_steps = 7, cleaning_sliding_window = FALSE, cleaning_sliding_window_width = 50,
     clear_weights_at_cleaning = FALSE, redecreasing_hampel_function = TRUE,
     stand_method = "robust", seed = NULL, validation_split = 0, lr_start = 0.001, lr_end = 0.0001,
     steps = 5000, model_name = "robnn") {
     validate_integer(lag, "lag", 1)
     validate_integer(horizon, "horizon", 1)
-    validate_series(data, "data", lag + horizon)
-    if (!is.null(val_data)) validate_series(val_data, "val_data", lag + horizon)
+    input_series <- extract_series(data, "data", lag + horizon)
+    data <- input_series$values
+    if (!is.null(val_data))
+        val_data <- extract_series(val_data, "val_data", lag + horizon)$values
     validate_integer(n_epochs, "n_epochs", 1)
     validate_integer(batch_size, "batch_size", 1)
     validate_integer(n_cleaning_steps, "n_cleaning_steps", 0)
@@ -162,6 +164,7 @@ rob_nn <- function(data, model_constructor, lag, horizon = 1, val_data = NULL, l
             stop("cleaning_sliding_window_width exceeds the number of residuals.", call. = FALSE)
     }
     original_data <- as.numeric(data)
+    backcast_val_data <- if (is.null(val_data)) NULL else rev(val_data)
     original_huber_delta <- huber_delta
     original_tukey_c <- tukey_c
     loss_function <- switch(loss,
@@ -273,29 +276,17 @@ rob_nn <- function(data, model_constructor, lag, horizon = 1, val_data = NULL, l
 
         current <- full_cleaned_data
         tr <- make_train(current)
-        if (clear_weights_at_cleaning) {
-            model <- build_model()
-        }
+        if (clear_weights_at_cleaning) model <- model_constructor(lag, horizon)
         if (loss == "huber" && recalculate_huber_delta) {
             huber_delta <- loss_scale * original_huber_delta
             loss_function <- function(y_true, y_pred) { huber_loss(y_true, y_pred, delta = huber_delta) }
-            optimizer <- tf$keras$optimizers$Adam(learning_rate = lr_end)
-            model %>% compile(
-                optimizer = optimizer,
-                loss = loss_function,
-                metrics = list("mse")
-            )
         }
         if (loss == "tukey_biweight" && recalculate_huber_delta) {
             tukey_c <- loss_scale * original_tukey_c
             loss_function <- function(y_true, y_pred) { tukey_biweight(y_true, y_pred, c = tukey_c) }
-            optimizer <- tf$keras$optimizers$Adam(learning_rate = lr_end)
-            model %>% compile(
-                optimizer = optimizer,
-                loss = loss_function,
-                metrics = list("mse")
-            )
         }
+        optimizer <- tf$keras$optimizers$Adam(learning_rate = lr_end)
+        model %>% compile(optimizer = optimizer, loss = loss_function, metrics = list("mse"))
 
         hist <- model %>% fit(
             x = tr$X,
@@ -327,7 +318,20 @@ rob_nn <- function(data, model_constructor, lag, horizon = 1, val_data = NULL, l
                redecreasing = redecreasing_hampel_function,
                original_data = original_data, loss = loss, stand_method = stand_method,
                n_cleaning_steps = n_cleaning_steps,
-               fitted_values = c(rep(NA_real_, lag), preds * scale_data + location_data))
+               fitted_values = c(rep(NA_real_, lag), preds * scale_data + location_data),
+               time = input_series$time, tsp = input_series$tsp,
+               backcast_args = list(model_constructor = model_constructor, lag = lag, horizon = horizon,
+                   val_data = backcast_val_data,
+                   loss = loss, huber_delta = original_huber_delta, n_epochs = n_epochs,
+                   batch_size = batch_size, verbose = verbose, hampel_k1 = hampel_k1,
+                   hampel_k2 = hampel_k2, hampel_k3 = hampel_k3,
+                   recalculate_huber_delta = recalculate_huber_delta, tukey_c = original_tukey_c,
+                   n_cleaning_steps = n_cleaning_steps, cleaning_sliding_window = cleaning_sliding_window,
+                   cleaning_sliding_window_width = cleaning_sliding_window_width,
+                   clear_weights_at_cleaning = clear_weights_at_cleaning,
+                   redecreasing_hampel_function = redecreasing_hampel_function,
+                   stand_method = stand_method, seed = seed, validation_split = validation_split,
+                   lr_start = lr_start, lr_end = lr_end, steps = steps, model_name = model_name))
     object$model_name <- model_name
     class(object) <- "robnn"
     return(object)

@@ -9,16 +9,16 @@ GRU(
   data,
   lag,
   horizon = 1,
-  hidden_units = c(32),
-  dropouts = c(FALSE),
+  hidden_units = c(64, 64),
+  dropouts = rep(0, length(hidden_units)),
   l1 = 0.005,
   l2 = 0.005,
   ...
 )
 }
 \arguments{
-\item{data}{Finite numeric vector of observations, of length at least
-\code{lag + horizon}.}
+\item{data}{Univariate numeric series; see \code{\link[=rob_nn]{rob_nn()}} for supported
+classes and minimum length.}
 
 \item{lag}{Positive integer number of past observations per input window.}
 
@@ -42,7 +42,7 @@ Fit a univariate gated recurrent unit (GRU) network, optionally using robust
 scaling, loss, and iterative cleaning.
 }
 \details{
-A GRU \insertCite{cho2014gru}{robDeepTS} processes an ordered sequence one ¨
+A GRU \insertCite{cho2014gru}{robDeepTS} processes an ordered sequence one
 time step at a time and carries a
 hidden state forward. Its reset gate controls how much of the previous
 state contributes to a candidate update; its update gate controls how much
