@@ -92,8 +92,8 @@ plot.robnn <- function(x, threshold = NULL, xlab = "Index", ylab = "Value", ...)
 #' An observation is flagged if its absolute standardized residual is strictly
 #' greater than `threshold`. The MAD is calculated around zero, with the
 #' default MAD consistency factor. The threshold is not a significance level
-#' or a guaranteed false-positive rate. With `backcast = FALSE`, the first
-#' `lag` observations provide history and are not scored.
+#' or a guaranteed false-positive rate. For a model fitted without training
+#' backcasting, `backcast = FALSE` leaves the first `lag` observations unscored.
 #'
 #' By default, the original training observations are scored against in-sample
 #' fitted values. If cleaning was performed, fitted values use cleaned training
@@ -108,8 +108,8 @@ plot.robnn <- function(x, threshold = NULL, xlab = "Index", ylab = "Value", ...)
 #' training scores use the corresponding rolling MADs; independent data and
 #' the backcasted initial observations use the last training residual MAD.
 #'
-#' With `backcast = TRUE`, an additional model with the original fitting
-#' settings is trained on the reversed series. Its forecasts provide a
+#' When needed, `backcast = TRUE` trains an additional model with the original
+#' fitting settings on the reversed series. Its forecasts provide a
 #' synthetic history before the first observation. The forward model then scores
 #' the initial observations using that history. This adds a full model fit and
 #' uses future observations to construct the initial history, so it is an
@@ -117,6 +117,10 @@ plot.robnn <- function(x, threshold = NULL, xlab = "Index", ylab = "Value", ...)
 #' objects without stored fitting settings require `backcast = FALSE`. For
 #' training data, later scores remain the original in-sample diagnostics: they
 #' do not use the separately cleaned backcasted initial observations.
+#' If the model was fitted with `rob_nn(backcast = TRUE)`, training scores
+#' already cover the original series, and no additional model is fitted
+#' regardless of this function's `backcast` argument. For independent `data`,
+#' this function's `backcast` argument retains the behavior described above.
 #'
 #' @param object A fitted `robnn` model.
 #' @param threshold Positive finite absolute standardized-residual threshold.
@@ -124,7 +128,8 @@ plot.robnn <- function(x, threshold = NULL, xlab = "Index", ylab = "Value", ...)
 #'   `object$lag + 1`; defaults to the original training series. See [rob_nn()]
 #'   for supported classes.
 #' @param backcast Whether to fit a reversed-series model to construct an
-#'   initial history and score the first `lag` observations. Default `TRUE`.
+#'   initial history and score the first `lag` observations when necessary.
+#'   Default `TRUE`; see Details.
 #' @param clean_history Whether to Hampel-clean observations before using them
 #'   in later windows for independent data and backcasted initial observations.
 #'   Default `TRUE`.
@@ -156,14 +161,15 @@ detect_outliers <- function(object, threshold, data = NULL, backcast = TRUE, cle
         data <- object$original_data
         time <- object$time
         fitted <- object$fitted_values
-        score <- c(rep(NA_real_, lag), object$scaled_resids)
+        score <- if (is.null(object$backcast_history))
+            c(rep(NA_real_, lag), object$scaled_resids) else object$scaled_resids
     } else {
         input <- extract_series(data, "data", lag + 1L)
         data <- input$values
         time <- input$time
         fitted <- rep(NA_real_, length(data))
     }
-    if (backcast) {
+    if (backcast && !(training && !is.null(object$backcast_history))) {
         if (is.null(object$backcast_args))
             stop("This fitted object does not contain backcasting settings; refit it or use backcast = FALSE.",
                  call. = FALSE)
@@ -176,7 +182,7 @@ detect_outliers <- function(object, threshold, data = NULL, backcast = TRUE, cle
         fitted[-seq_len(lag)] <- score_causal(object, data[-seq_len(lag)], data[seq_len(lag)], clean_history)
     }
     if (!training) score <- (data - fitted) / (object$resid_scale * object$scale_data)
-    else if (backcast) score[seq_len(lag)] <- (data[seq_len(lag)] - fitted[seq_len(lag)]) /
+    else if (backcast && is.null(object$backcast_history)) score[seq_len(lag)] <- (data[seq_len(lag)] - fitted[seq_len(lag)]) /
         (object$resid_scale * object$scale_data)
     result <- data.frame(index = seq_along(data), observation = data,
                          fitted = fitted, residual = data - fitted,

@@ -22,7 +22,8 @@ detect_outliers(
 for supported classes.}
 
 \item{backcast}{Whether to fit a reversed-series model to construct an
-initial history and score the first \code{lag} observations. Default \code{TRUE}.}
+initial history and score the first \code{lag} observations when necessary.
+Default \code{TRUE}; see Details.}
 
 \item{clean_history}{Whether to Hampel-clean observations before using them
 in later windows for independent data and backcasted initial observations.
@@ -41,8 +42,8 @@ residuals standardized by the fitted residual MAD.
 An observation is flagged if its absolute standardized residual is strictly
 greater than \code{threshold}. The MAD is calculated around zero, with the
 default MAD consistency factor. The threshold is not a significance level
-or a guaranteed false-positive rate. With \code{backcast = FALSE}, the first
-\code{lag} observations provide history and are not scored.
+or a guaranteed false-positive rate. For a model fitted without training
+backcasting, \code{backcast = FALSE} leaves the first \code{lag} observations unscored.
 
 By default, the original training observations are scored against in-sample
 fitted values. If cleaning was performed, fitted values use cleaned training
@@ -57,8 +58,8 @@ The forward model and residual scale are not refitted. With rolling scales,
 training scores use the corresponding rolling MADs; independent data and
 the backcasted initial observations use the last training residual MAD.
 
-With \code{backcast = TRUE}, an additional model with the original fitting
-settings is trained on the reversed series. Its forecasts provide a
+When needed, \code{backcast = TRUE} trains an additional model with the original
+fitting settings on the reversed series. Its forecasts provide a
 synthetic history before the first observation. The forward model then scores
 the initial observations using that history. This adds a full model fit and
 uses future observations to construct the initial history, so it is an
@@ -66,6 +67,10 @@ in-sample, non-causal diagnostic, not online detection. Earlier fitted
 objects without stored fitting settings require \code{backcast = FALSE}. For
 training data, later scores remain the original in-sample diagnostics: they
 do not use the separately cleaned backcasted initial observations.
+If the model was fitted with \code{rob_nn(backcast = TRUE)}, training scores
+already cover the original series, and no additional model is fitted
+regardless of this function's \code{backcast} argument. For independent \code{data},
+this function's \code{backcast} argument retains the behavior described above.
 }
 \examples{
 \dontrun{

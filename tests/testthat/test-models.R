@@ -178,6 +178,55 @@ test_that("backcasting and causal new-data cleaning work with fitted models", {
     expect_length(detect_outliers(old_model, 2, backcast = FALSE)$outlier, length(x))
 })
 
+test_that("training backcasting matches the explicit extended-series workflow", {
+    skip_without_tensorflow()
+    set.seed(64)
+    x <- ts(as.numeric(stats::arima.sim(list(ar = 0.6), n = 55)),
+            start = c(2020, 1), frequency = 12)
+    values <- as.numeric(x)
+    values[2] <- values[2] + 8
+    x[] <- values
+    args <- list(lag = 4, horizon = 2, hidden_units = 3, dropouts = 0,
+                 l1 = 0, l2 = 0, n_epochs = 1, n_cleaning_steps = 1,
+                 val_data = values[1:15], verbose = 0, seed = 12)
+
+    reverse_fit <- do.call(LSTM, c(list(data = rev(values)), args))
+    prefix <- rev(as.numeric(predict(reverse_fit, steps_ahead = args$lag)))
+    manual <- do.call(LSTM, c(list(data = c(prefix, values)), args))
+    manual_scores <- detect_outliers(manual, 2, backcast = FALSE)
+    fit <- do.call(LSTM, c(list(data = x, backcast = TRUE), args))
+
+    expect_equal(fit$backcast_history, prefix, tolerance = 1e-5)
+    expect_equal(fit$original_data, values)
+    expect_equal(fit$cleaned_data, manual$cleaned_data[-seq_len(args$lag)], tolerance = 1e-5)
+    expect_equal(fit$scaled_resids, manual_scores$standardized_residual[-seq_len(args$lag)], tolerance = 1e-5)
+    expect_equal(fit$fitted_values, manual_scores$fitted[-seq_len(args$lag)], tolerance = 1e-5)
+    expect_equal(as.numeric(predict(fit, 3)), predict(manual, 3), tolerance = 1e-5)
+    expect_equal(as.numeric(time(predict(fit, 1))), as.numeric(tail(time(x), 1)) + 1 / 12)
+
+    fit$backcast_args <- NULL
+    scores <- detect_outliers(fit, 2)
+    expect_equal(scores$index, seq_along(values))
+    expect_equal(scores$time, as.numeric(time(x)))
+    expect_equal(scores$standardized_residual, fit$scaled_resids)
+    expect_equal(scores, detect_outliers(fit, 2, backcast = FALSE))
+    expect_true(all(is.finite(scores$standardized_residual)))
+    expect_equal(summary(fit)$n, length(values))
+})
+
+test_that("training backcasting validates its flag and permits disabled cleaning", {
+    expect_error(LSTM(1:10, lag = 2, backcast = NA), "backcast")
+    skip_without_tensorflow()
+    set.seed(65)
+    x <- as.numeric(stats::arima.sim(list(ar = 0.5), n = 30))
+    fit <- GRU(x, lag = 3, hidden_units = 2, dropouts = 0,
+               n_epochs = 1, n_cleaning_steps = 0, verbose = 0,
+               seed = 65, backcast = TRUE)
+    expect_null(fit$cleaned_data)
+    expect_length(fit$scaled_resids, length(x))
+    expect_true(all(is.finite(detect_outliers(fit, 2)$standardized_residual)))
+})
+
 test_that("cleaning refits restart Adam at lr_end for every loss", {
     skip_without_tensorflow()
     set.seed(98)

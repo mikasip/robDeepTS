@@ -32,9 +32,11 @@
 #' with the original observations, and scales residuals by their MAD around
 #' zero. A Hampel function modifies the scaled residuals; those adjusted
 #' residuals are added back to the predictions to form a cleaned series. The
-#' first `lag` observations remain unchanged. The model is then refitted on
-#' windows from this adjusted series. Cleaning therefore changes both inputs
-#' and targets and is not simply an outlier-flagging operation.
+#' first `lag` training observations remain unchanged. With training
+#' backcasting, these are the synthetic prefix, not the original
+#' observations. The model is then refitted on windows from this adjusted
+#' series. Cleaning therefore changes both inputs and targets and is not simply
+#' an outlier-flagging operation.
 #'
 #' The redescending Hampel function clips residual magnitudes between `k1` and
 #' `k2`, decreases their contribution to zero between `k2` and `k3`, and
@@ -56,6 +58,17 @@
 #' restores the best weights, even when a different training loss is selected.
 #' Randomly split windows overlap and can leak information between training and
 #' validation; an independent temporal `val_data` series is preferable.
+#'
+#' With `backcast = TRUE`, a model with the same fitting settings is first
+#' trained on the reversed series. Its `lag` forecasts are reversed and
+#' prepended to the original series, and a forward model is fitted to that
+#' extended series. Thus its cleaning passes can adjust the first original
+#' observations, and its one-step residuals cover the entire original series.
+#' The initial forward fit still uses the original, uncleaned observations.
+#' This adds a full model fit and uses future information, so the resulting
+#' training diagnostics are non-causal. The synthetic prefix is stored in
+#' `backcast_history`, while the returned data and diagnostics correspond to
+#' the original input series.
 #'
 #' @param data A univariate numeric vector, `ts`, `zoo`, `xts`, or tsibble
 #'   series of length at least `lag + horizon`, with no missing values.
@@ -98,11 +111,15 @@
 #' @param steps Positive integer number of optimizer steps in the initial
 #'   polynomial decay schedule.
 #' @param model_name Name recorded for display in the fitted object.
+#' @param backcast Whether to prepend a model-generated history before fitting
+#'   the forward model. Default `FALSE`; see Details.
 #' @references
 #' \insertAllCited{}
 #' @return A fitted object of class `robnn`; see [robnn-methods]. It contains
 #'   the Keras `model`, the final fit `history`, scaling statistics, original
-#'   and cleaned data, fitted values, and residual diagnostics. `data` and
+#'   and cleaned data, fitted values, and residual diagnostics. With
+#'   `backcast = TRUE`, `backcast_history` holds the synthetic prefix in
+#'   original units. `data` and
 #'   `cleaned_data` in the object are in scaled units; `original_data` and
 #'   `fitted_values` are in original units. `cleaned_data` is `NULL` when
 #'   cleaning is disabled.
@@ -128,7 +145,7 @@ rob_nn <- function(data, model_constructor, lag, horizon = 1, val_data = NULL, l
     n_cleaning_steps = 7, cleaning_sliding_window = FALSE, cleaning_sliding_window_width = 50,
     clear_weights_at_cleaning = FALSE, redecreasing_hampel_function = TRUE,
     stand_method = "robust", seed = NULL, validation_split = 0, lr_start = 0.001, lr_end = 0.0001,
-    steps = 5000, model_name = "robnn") {
+    steps = 5000, model_name = "robnn", backcast = FALSE) {
     validate_integer(lag, "lag", 1)
     validate_integer(horizon, "horizon", 1)
     input_series <- extract_series(data, "data", lag + horizon)
@@ -140,6 +157,8 @@ rob_nn <- function(data, model_constructor, lag, horizon = 1, val_data = NULL, l
     validate_integer(n_cleaning_steps, "n_cleaning_steps", 0)
     validate_integer(steps, "steps", 1)
     if (!is.null(seed)) validate_integer(seed, "seed", 0)
+    if (!is.logical(backcast) || length(backcast) != 1L || is.na(backcast))
+        stop("backcast must be TRUE or FALSE.", call. = FALSE)
     if (!loss %in% c("mse", "mae", "huber", "tukey_biweight"))
         stop("loss must be 'mse', 'mae', 'huber', or 'tukey_biweight'.", call. = FALSE)
     if (!stand_method %in% c("robust", "norm"))
@@ -162,6 +181,25 @@ rob_nn <- function(data, model_constructor, lag, horizon = 1, val_data = NULL, l
         validate_integer(cleaning_sliding_window_width, "cleaning_sliding_window_width", 1)
         if (cleaning_sliding_window_width > length(data) - lag)
             stop("cleaning_sliding_window_width exceeds the number of residuals.", call. = FALSE)
+    }
+    if (backcast) {
+        args <- mget(names(formals(rob_nn)), envir = environment())
+        args$backcast <- FALSE
+        args$data <- rev(data)
+        reverse_fit <- do.call(rob_nn, args)
+        history <- rev(as.numeric(predict(reverse_fit, steps_ahead = lag)))
+        args$data <- c(history, data)
+        object <- do.call(rob_nn, args)
+        original_positions <- lag + seq_along(data)
+        object$data <- object$data[original_positions]
+        if (!is.null(object$cleaned_data))
+            object$cleaned_data <- object$cleaned_data[original_positions]
+        object$original_data <- object$original_data[original_positions]
+        object$fitted_values <- object$fitted_values[original_positions]
+        object$time <- input_series$time
+        object$tsp <- input_series$tsp
+        object$backcast_history <- history
+        return(object)
     }
     original_data <- as.numeric(data)
     backcast_val_data <- if (is.null(val_data)) NULL else rev(val_data)

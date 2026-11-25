@@ -32,7 +32,7 @@ disables dropout for that layer.}
 \item{l1, l2}{Non-negative L1 and L2 input-kernel regularization strengths.}
 
 \item{...}{Shared training and robustness arguments passed to \code{\link[=rob_nn]{rob_nn()}},
-such as \code{loss}, \code{stand_method}, and \code{n_cleaning_steps}.}
+such as \code{loss}, \code{stand_method}, \code{n_cleaning_steps}, and \code{backcast}.}
 }
 \value{
 A fitted object of class \code{robnn}; see \link{robnn-methods}.

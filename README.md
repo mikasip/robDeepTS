@@ -45,12 +45,13 @@ plot(fit, threshold = 3)
 MAD scale; it is not a probability or a guaranteed false-positive rate. Training
 data are used by default. Explicit `data` is treated as an independent series;
 its observations are Hampel-cleaned before entering subsequent input windows.
-Set `clean_history = FALSE` to use raw observations. By default, detection
-fits an additional reversed-series model to backcast an initial history, so
-the first `lag` observations can also be scored. This is a non-causal
-diagnostic and adds a full model fit. Set `backcast = FALSE` to skip it and
-leave the first `lag` observations unscored. Detection uses the forward fitted
-model's residual scale, not a scale refitted on new data.
+Set `clean_history = FALSE` to use raw observations. When the model was fitted
+without training backcasting, detection by default fits an additional
+reversed-series model to backcast an initial history, so the first `lag`
+observations can also be scored. This is a non-causal diagnostic and adds a
+full model fit. Set `backcast = FALSE` in detection to skip it and leave those
+observations unscored. Detection uses the forward fitted model's residual scale,
+not a scale refitted on new data.
 
 The paper-oriented LSTM and GRU defaults use two 64-unit layers, Huber
 `delta = 2`, seven cleaning passes and 20 epochs per fit. Examples explicitly

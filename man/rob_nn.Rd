@@ -31,7 +31,8 @@ rob_nn(
   lr_start = 0.001,
   lr_end = 1e-04,
   steps = 5000,
-  model_name = "robnn"
+  model_name = "robnn",
+  backcast = FALSE
 )
 }
 \arguments{
@@ -99,11 +100,16 @@ constant learning rate \code{lr_end}, for every loss.}
 polynomial decay schedule.}
 
 \item{model_name}{Name recorded for display in the fitted object.}
+
+\item{backcast}{Whether to prepend a model-generated history before fitting
+the forward model. Default \code{FALSE}; see Details.}
 }
 \value{
 A fitted object of class \code{robnn}; see \link{robnn-methods}. It contains
 the Keras \code{model}, the final fit \code{history}, scaling statistics, original
-and cleaned data, fitted values, and residual diagnostics. \code{data} and
+and cleaned data, fitted values, and residual diagnostics. With
+\code{backcast = TRUE}, \code{backcast_history} holds the synthetic prefix in
+original units. \code{data} and
 \code{cleaned_data} in the object are in scaled units; \code{original_data} and
 \code{fitted_values} are in original units. \code{cleaned_data} is \code{NULL} when
 cleaning is disabled.
@@ -142,9 +148,11 @@ model to predict one step ahead across the series, compares predictions
 with the original observations, and scales residuals by their MAD around
 zero. A Hampel function modifies the scaled residuals; those adjusted
 residuals are added back to the predictions to form a cleaned series. The
-first \code{lag} observations remain unchanged. The model is then refitted on
-windows from this adjusted series. Cleaning therefore changes both inputs
-and targets and is not simply an outlier-flagging operation.
+first \code{lag} training observations remain unchanged. With training
+backcasting, these are the synthetic prefix, not the original
+observations. The model is then refitted on windows from this adjusted
+series. Cleaning therefore changes both inputs and targets and is not simply
+an outlier-flagging operation.
 
 The redescending Hampel function clips residual magnitudes between \code{k1} and
 \code{k2}, decreases their contribution to zero between \code{k2} and \code{k3}, and
@@ -166,6 +174,17 @@ Validation uses early stopping on validation MSE with patience 20 and
 restores the best weights, even when a different training loss is selected.
 Randomly split windows overlap and can leak information between training and
 validation; an independent temporal \code{val_data} series is preferable.
+
+With \code{backcast = TRUE}, a model with the same fitting settings is first
+trained on the reversed series. Its \code{lag} forecasts are reversed and
+prepended to the original series, and a forward model is fitted to that
+extended series. Thus its cleaning passes can adjust the first original
+observations, and its one-step residuals cover the entire original series.
+The initial forward fit still uses the original, uncleaned observations.
+This adds a full model fit and uses future information, so the resulting
+training diagnostics are non-causal. The synthetic prefix is stored in
+\code{backcast_history}, while the returned data and diagnostics correspond to
+the original input series.
 }
 \examples{
 \dontrun{

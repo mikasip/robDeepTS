@@ -49,7 +49,7 @@
 #' @param kernel_size Positive integer kernel size for the dilated convolutions.
 #' @param l1,l2 Non-negative L1 and L2 dilated-convolution kernel penalties.
 #' @param ... Shared training and robustness arguments passed to [rob_nn()],
-#'   such as `loss`, `stand_method`, and `n_cleaning_steps`.
+#'   such as `loss`, `stand_method`, `n_cleaning_steps`, and `backcast`.
 #' @return A fitted object of class `robnn`; see [robnn-methods].
 #' @seealso [LSTM()], [GRU()], [rob_nn()], [detect_outliers()]
 #' @examples

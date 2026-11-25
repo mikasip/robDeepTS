@@ -37,7 +37,7 @@
 #'   disables dropout for that layer.
 #' @param l1,l2 Non-negative L1 and L2 input-kernel regularization strengths.
 #' @param ... Shared training and robustness arguments passed to [rob_nn()],
-#'   such as `loss`, `stand_method`, and `n_cleaning_steps`.
+#'   such as `loss`, `stand_method`, `n_cleaning_steps`, and `backcast`.
 #' @return A fitted object of class `robnn`; see [robnn-methods].
 #' @seealso [LSTM()], [TCN()], [rob_nn()], [detect_outliers()]
 #' @examples
