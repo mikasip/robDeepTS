@@ -53,9 +53,8 @@ full model fit. Set `backcast = FALSE` in detection to skip it and leave those
 observations unscored. Detection uses the forward fitted model's residual scale,
 not a scale refitted on new data.
 
-The paper-oriented LSTM and GRU defaults use two 64-unit layers, Huber
-`delta = 2`, seven cleaning passes and 20 epochs per fit. Examples explicitly
-reduce training settings to keep them short. Numeric vectors and univariate
+Examples explicitly reduce training settings to keep them short. 
+Numeric vectors and univariate
 `ts`, `zoo`, `xts`, and tsibble inputs are accepted; missing values must be
 handled before fitting. Forecasts from `ts` training data are returned as
 `ts` objects, and detection includes time indices for time-indexed input.
