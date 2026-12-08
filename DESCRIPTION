@@ -24,8 +24,10 @@ Imports:
     zoo
 RdMacros: Rdpack
 Suggests:
+    ggplot2,
     knitr,
     rmarkdown,
+    tscompdata,
     tsibble,
     xts,
     testthat (>= 3.0.0)

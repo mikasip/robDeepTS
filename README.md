@@ -11,21 +11,67 @@ baseline. The model architectures are described by Hochreiter and Schmidhuber
 
 ## Installation
 
-The package requires R, the R packages `keras3` and `tensorflow`, and a working
-TensorFlow Python environment. Follow the
-[keras3 installation instructions](https://keras3.posit.co/articles/getting_started.html)
-to configure the backend. From the parent directory of this repository:
+Install R and the R package from GitHub:
 
 ```r
-install.packages("robDeepTS", repos = NULL, type = "source")
+install.packages("remotes")
+remotes::install_github("mikasip/robDeepTS")
 ```
 
-On Windows, before Python is initialized, the package requests Python 3.10
-through 3.12 from reticulate to avoid incompatible NumPy requirements in
-some TensorFlow and keras3 combinations. This does not replace an explicitly
-selected or already initialized Python environment. If it is incompatible,
-restart R and call `reticulate::py_require(python_version = "3.12")` before
-loading the package, or select a compatible environment explicitly.
+This installs the R dependencies, including `keras3`, `tensorflow` and
+`reticulate`, but does not itself install the Python packages. You need a
+Python environment containing Python Keras, TensorFlow and NumPy as well.
+
+### Recommended setup: a separate Python environment
+
+On Windows, install 64-bit Python 3.12 and the
+[Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
+Then start a **fresh R session** and run the following once. This creates a
+separate environment and installs its Python dependencies together:
+
+```r
+if (reticulate::virtualenv_exists("robdeepts"))
+  stop("The robdeepts environment already exists; choose a new name.")
+reticulate::virtualenv_create("robdeepts", version = "3.12", packages = NULL)
+reticulate::py_install(c("numpy", "tensorflow", "keras", "scipy", "pandas",
+                         "Pillow", "pydot", "ipython"),
+                       envname = "robdeepts", method = "virtualenv", pip = TRUE)
+```
+
+In each fresh R session, select that environment **before** loading Python or
+attaching `robDeepTS`:
+
+```r
+reticulate::use_virtualenv("robdeepts", required = TRUE)
+library(robDeepTS)
+reticulate::py_config()             # shows the Python and NumPy actually used
+check_python_environment()          # rerun the import and TensorFlow check
+```
+
+These commands also work on macOS and Linux with Python 3.12 installed.
+Explicit Python
+selections, particularly `RETICULATE_PYTHON`, can override the environment
+above; inspect `py_config()` and the
+[reticulate discovery order](https://rstudio.github.io/reticulate/articles/versions.html#order-of-discovery).
+The active Python cannot be changed after it has been initialized: restart R
+before selecting another one. The Windows request for Python 3.10–3.12 is
+only a hint for reticulate's managed environment; it does not repair or replace
+an explicitly selected environment.
+
+Alternatively, in a fresh R session, `Sys.setenv(RETICULATE_PYTHON = "managed")`
+followed by `reticulate::py_require(python_version = "3.12")` and
+`library(robDeepTS)` asks reticulate to resolve a managed environment. The
+first use may download Python and Python packages. See the
+[keras3 installation guide](https://keras3.posit.co/articles/getting_started.html)
+for other installation options.
+
+When attached interactively, robDeepTS initializes the selected Python and
+checks NumPy, TensorFlow and the Keras backend. It warns if the check fails;
+the first model fit also checks and stops on failure, including in
+non-interactive sessions. Imports and the first model fit can take time.
+The check cannot detect every possible runtime or hardware problem.
+
+## Example
 
 ```r
 library(robDeepTS)
@@ -33,7 +79,7 @@ set.seed(42)
 x <- as.numeric(arima.sim(list(ar = 0.6), n = 150))
 x[150] <- x[150] + 4
 fit <- LSTM(x, lag = 10, loss = "huber", n_cleaning_steps = 2,
-            n_epochs = 10, verbose = 0, seed = 42)
+            n_epochs = 10, verbose = 1, seed = 42)
 print(fit)
 summary(fit)
 predict(fit, steps_ahead = 5)

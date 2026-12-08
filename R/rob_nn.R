@@ -216,10 +216,6 @@ rob_nn <- function(data, model_constructor, lag, horizon = 1, val_data = NULL, l
     } else {
         hampel <- hampel1
     }
-    if (!is.null(seed)) {
-        set.seed(seed)
-        tf$keras$utils$set_random_seed(as.integer(seed))
-    }
     if (stand_method == "robust") {
         location_data <- median(data)
         scale_data <- mad(data)
@@ -229,6 +225,11 @@ rob_nn <- function(data, model_constructor, lag, horizon = 1, val_data = NULL, l
     }
     if (!is.finite(scale_data) || scale_data <= 0)
         stop("The selected data scale is zero or non-finite; choose data and a scaling method with positive scale.", call. = FALSE)
+    if (!.python_environment$checked) check_python_environment()
+    if (!is.null(seed)) {
+        set.seed(seed)
+        tf$keras$utils$set_random_seed(as.integer(seed))
+    }
     data <- (original_data - location_data) / scale_data
     val_data <- if (!is.null(val_data)) (as.numeric(val_data) - location_data) / scale_data else NULL
 
