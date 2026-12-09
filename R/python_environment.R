@@ -13,7 +13,7 @@ python_check_output <- function(status, output) {
     }
 }
 
-#' Check the Python environment for robDeepTS
+#' Check the Python environment used by robDeepTS
 #'
 #' Initialize reticulate's selected Python and check NumPy, TensorFlow, and
 #' the Keras TensorFlow backend in a separate Python process and in the current
