@@ -123,11 +123,13 @@ colMeans(abs(forecast[c("ordinary", "robust")] - forecast$observed))
 
 `GRU()` and `TCN()` accept the same shared training controls. For example:
 
-```{r eval=FALSE}
+```{r}
 gru <- GRU(train, lag = 8, hidden_units = 8, dropouts = 0,
-           loss = "huber", n_cleaning_steps = 1)
+           loss = "huber", n_cleaning_steps = 1,
+           n_epochs = 3, verbose = 0, seed = 17)
 tcn <- TCN(train, lag = 8, hidden_units = c(8, 8), dropouts = c(0, 0),
-           loss = "tukey_biweight", n_cleaning_steps = 1)
+           loss = "tukey_biweight", n_cleaning_steps = 1,
+           n_epochs = 3, verbose = 0, seed = 17)
 ```
 
 ## Residual-based detection
@@ -164,34 +166,33 @@ outliers better. Tuning the threshold changes the sensitivity and false alarm
 rate. With no `data` argument, `detect_outliers(robust, threshold = 2.5, backcast = FALSE)` scores
 the original training observations, using cleaned training histories.
 
-## Hourly electricity load forecasting
+## Electricity load forecasting
 
-The `tscompdata` package contains hourly electricity load series from the
-GEFCom2012 competition. This example uses the second series and takes its last
-365 days (8,760 observations). The final 24 hours are held out for evaluation;
-these are observations from the competition's training data, not the original
-competition test set. Install `tscompdata` and `ggplot2` to run the example.
+The `forecast` package provides `taylor`, a series of half-hourly electricity
+demand in England and Wales, supplied by James W. Taylor and discussed in
+Taylor (2003), "Short-term electricity demand forecasting using double
+seasonal exponential smoothing". It contains 12 weeks of measurements in
+megawatts. The last 48 observations (one day) are held out for evaluation and
+the robust LSTM model is fitted on the preceding observations. 
+Install `forecast` and `ggplot2` to run the example.
 
-The model uses the previous 24 hours to predict one hour ahead, with Huber loss
-and one cleaning pass. The 24-hour forecast is produced recursively: each
-prediction is fed back into the input for the next hour. The cleaning pass
-refits the model and adds to the training time. This longer example is not run
-automatically when the vignette is built.
+The model uses the previous 48 observations (24 hours) to predict one
+half-hour ahead, with Huber loss and one cleaning pass. The one-day forecast
+is produced recursively: each prediction is fed back into the input for the
+next half-hour. The cleaning pass refits the model and adds to the training
+time. Set `verbose = 1` to see training progress when running this example.
 
-```{r eval=FALSE}
-library(tscompdata)
-library(robDeepTS)
+```{r}
 library(ggplot2)
 
-x <- gefcom2012_load[[2]]
-x_sub <- tail(x, 24 * 365)
-n_test <- 24
-x_train <- x_sub[seq_len(length(x_sub) - n_test)]
-x_test <- tail(x_sub, n_test)
+x <- forecast::taylor
+n_test <- 48
+x_train <- x[seq_len(length(x) - n_test)]
+x_test <- tail(x, n_test)
 
-rob_lstm_fit <- LSTM(x_train, lag = 24, n_epochs = 20,
-                     loss = "huber", batch_size = 64, verbose = 1,
-                     n_cleaning_steps = 1, seed = 42)
+rob_lstm_fit <- LSTM(x_train, lag = 48, n_epochs = 20,
+                     loss = "huber", batch_size = 64, verbose = 0,
+                     n_cleaning_steps = 1, seed = 1)
 rob_lstm_pred <- predict(rob_lstm_fit, steps_ahead = n_test)
 ```
 
@@ -200,18 +201,18 @@ load for the following 24 hours. Hours are relative to the plotted window.
 This is one holdout period, so it is not sufficient on its own to establish
 forecast accuracy or compare models.
 
-```{r eval=FALSE}
+```{r}
 plot_data <- data.frame(
-  hour = c(1:48, 49:72, 49:72),
-  value = c(tail(x_train, 48), x_test, as.numeric(rob_lstm_pred)),
+  hour = c((1:96) / 2, (97:144) / 2, (97:144) / 2),
+  value = c(tail(x_train, 96), x_test, as.numeric(rob_lstm_pred)),
   series = factor(
-    c(rep("Training data", 48), rep("True", 24), rep("Predicted", 24)),
+    c(rep("Training data", 96), rep("True", 48), rep("Predicted", 48)),
     levels = c("Training data", "True", "Predicted")
   )
 )
 
 ggplot(plot_data, aes(x = hour, y = value, color = series, linetype = series)) +
   geom_line(linewidth = 0.8) +
-  labs(x = "Hour", y = "Electricity load", color = NULL, linetype = NULL) +
+  labs(x = "Hour", y = "Electricity demand (MW)", color = NULL, linetype = NULL) +
   theme_minimal()
 ```
