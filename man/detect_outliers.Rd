@@ -17,16 +17,17 @@ detect_outliers(
 
 \item{threshold}{Positive finite absolute standardized-residual threshold.}
 
-\item{data}{Optional independent univariate series of length at least
-\code{object$lag + 1}; defaults to the original training series. See \code{\link[=rob_nn]{rob_nn()}}
-for supported classes.}
+\item{data}{Optional new univariate series segment of length at least
+\code{object$lag + 1}; defaults to the original training series. When
+\code{backcast = TRUE}, it must also have length at least
+\code{object$lag + object$horizon}. See \code{\link[=rob_nn]{rob_nn()}} for supported classes.}
 
 \item{backcast}{Whether to fit a reversed-series model to construct an
 initial history and score the first \code{lag} observations when necessary.
 Default \code{TRUE}; see Details.}
 
 \item{clean_history}{Whether to Hampel-clean observations before using them
-in later windows for independent data and backcasted initial observations.
+in later windows for new data and backcasted initial observations.
 Default \code{TRUE}.}
 }
 \value{
@@ -35,7 +36,7 @@ A data frame with \code{index}, \code{observation}, \code{fitted}, \code{residua
 also included for time-indexed input.
 }
 \description{
-Score training or independent observations using one-step prediction
+Score training or new data using one-step prediction
 residuals standardized by the fitted residual MAD.
 }
 \details{
@@ -50,12 +51,17 @@ fitted values. If cleaning was performed, fitted values use cleaned training
 histories but residuals compare them with original observations. This is an
 in-sample diagnostic, not a test-set performance estimate.
 
-If \code{data} is supplied, it is treated as an independent series, not as a
-continuation of the training tail. By default, each new residual is
-Hampel-adjusted before the observation is used in later prediction windows.
+If \code{data} is supplied, it is treated as a separate segment, for example
+a later batch from the same time series. The training tail is not used
+as its initial history. By default, observations are Hampel-cleaned before
+being used in later prediction windows: the Hampel-adjusted residual is
+added to the prediction. Reported observations remain original, and their
+residuals compare them with predictions based on prior histories.
+With \code{backcast = FALSE}, the first \code{lag} observations
+supply the initial history and are not scored.
 Set \code{clean_history = FALSE} to use the original observations instead.
 The forward model and residual scale are not refitted. With rolling scales,
-training scores use the corresponding rolling MADs; independent data and
+training scores use the corresponding rolling MADs; new data and
 the backcasted initial observations use the last training residual MAD.
 
 When needed, \code{backcast = TRUE} trains an additional model with the original
@@ -69,7 +75,7 @@ training data, later scores remain the original in-sample diagnostics: they
 do not use the separately cleaned backcasted initial observations.
 If the model was fitted with \code{rob_nn(backcast = TRUE)}, training scores
 already cover the original series, and no additional model is fitted
-regardless of this function's \code{backcast} argument. For independent \code{data},
+regardless of this function's \code{backcast} argument. For supplied \code{data},
 this function's \code{backcast} argument retains the behavior described above.
 }
 \examples{

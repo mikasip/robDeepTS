@@ -89,7 +89,8 @@ plot(fit, threshold = 3)
 
 `detect_outliers()` compares one-step residuals with a multiple of their fitted
 MAD scale; it is not a probability or a guaranteed false-positive rate. Training
-data are used by default. Explicit `data` is treated as an independent series;
+data are used by default. Explicit `data` is treated as a separate segment,
+such as a later batch of the same series, without using the training tail;
 its observations are Hampel-cleaned before entering subsequent input windows.
 Set `clean_history = FALSE` to use raw observations. When the model was fitted
 without training backcasting, detection by default fits an additional

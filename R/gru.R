@@ -19,8 +19,13 @@
 #' one GRU layer per entry of `hidden_units`: intermediate layers return their
 #' output at every time step, and the final layer returns only its last hidden
 #' output. A dense head maps that representation to all `horizon` future
-#' values jointly. `hidden_units` sets the width of each recurrent layer.
-#' Nonzero `dropouts` randomly omit layer outputs during training to help
+#' values jointly. The length of `hidden_units` determines the number of GRU
+#' layers, and each entry sets the number of units in that layer. For example,
+#' `hidden_units = 32` creates one layer with 32 units, while
+#' `hidden_units = c(64, 32, 16)` creates three layers with 64, 32, and 16
+#' units. The default is two layers of 64 units. If supplied, `dropouts` must
+#' contain one rate per layer; otherwise its default adapts to the number of
+#' layers. Nonzero `dropouts` randomly omit layer outputs during training to help
 #' limit overfitting; `l1` and `l2` penalize the input kernels. These
 #' capacity controls should be chosen using validation data.
 #'
@@ -32,7 +37,8 @@
 #'   classes and minimum length.
 #' @param lag Positive integer number of past observations per input window.
 #' @param horizon Positive integer number of future values predicted per window.
-#' @param hidden_units Positive integer vector giving the units in each GRU layer.
+#' @param hidden_units Positive integer vector giving the units in each GRU
+#'   layer; its length determines the number of GRU layers.
 #' @param dropouts Dropout rates in `[0, 1)`, one per layer; zero or `FALSE`
 #'   disables dropout for that layer.
 #' @param l1,l2 Non-negative L1 and L2 input-kernel regularization strengths.

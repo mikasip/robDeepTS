@@ -24,7 +24,8 @@ classes and minimum length.}
 
 \item{horizon}{Positive integer number of future values predicted per window.}
 
-\item{hidden_units}{Positive integer vector giving the units in each GRU layer.}
+\item{hidden_units}{Positive integer vector giving the units in each GRU
+layer; its length determines the number of GRU layers.}
 
 \item{dropouts}{Dropout rates in \verb{[0, 1)}, one per layer; zero or \code{FALSE}
 disables dropout for that layer.}
@@ -58,8 +59,13 @@ Each training input is a window of \code{lag} observations. The network stacks
 one GRU layer per entry of \code{hidden_units}: intermediate layers return their
 output at every time step, and the final layer returns only its last hidden
 output. A dense head maps that representation to all \code{horizon} future
-values jointly. \code{hidden_units} sets the width of each recurrent layer.
-Nonzero \code{dropouts} randomly omit layer outputs during training to help
+values jointly. The length of \code{hidden_units} determines the number of GRU
+layers, and each entry sets the number of units in that layer. For example,
+\code{hidden_units = 32} creates one layer with 32 units, while
+\code{hidden_units = c(64, 32, 16)} creates three layers with 64, 32, and 16
+units. The default is two layers of 64 units. If supplied, \code{dropouts} must
+contain one rate per layer; otherwise its default adapts to the number of
+layers. Nonzero \code{dropouts} randomly omit layer outputs during training to help
 limit overfitting; \code{l1} and \code{l2} penalize the input kernels. These
 capacity controls should be chosen using validation data.
 }

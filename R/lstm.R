@@ -20,8 +20,13 @@
 #' only its last output to a dense head. That head predicts all `horizon`
 #' future values jointly. Thus the model learns a direct multi-step mapping
 #' from a history window to a forecast block rather than generating each
-#' forecast step with a separate output layer. `hidden_units` controls the
-#' width of each recurrent layer. Nonzero `dropouts` randomly omit layer
+#' forecast step with a separate output layer. The length of `hidden_units`
+#' determines the number of LSTM layers, and each entry sets the number of
+#' units in that layer. For example, `hidden_units = 32` creates one layer
+#' with 32 units, while `hidden_units = c(64, 32, 16)` creates three layers
+#' with 64, 32, and 16 units. The default is two layers of 64 units.
+#' If supplied, `dropouts` must contain one rate per layer; otherwise its
+#' default adapts to the number of layers. Nonzero `dropouts` randomly omit layer
 #' outputs during training to help limit overfitting, while `l1` and `l2`
 #' penalize the input kernels to discourage overly complex fits. These
 #' controls can help when capacity needs to be limited, but should be tuned
@@ -35,7 +40,7 @@
 #' @param lag Positive integer number of past observations per input window.
 #' @param horizon Positive integer number of future values predicted per window.
 #' @param hidden_units Positive integer vector giving the units in each LSTM
-#'   layer.
+#'   layer; its length determines the number of LSTM layers.
 #' @param dropouts Dropout rates in `[0, 1)`, one per layer; zero or `FALSE`
 #'   disables dropout for that layer.
 #' @param l1,l2 Non-negative L1 and L2 input-kernel regularization strengths.

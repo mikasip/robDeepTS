@@ -25,7 +25,15 @@
 #' convolution adjusts the skip path when the number of filters changes. The
 #' final time-step representation feeds a dense head that predicts all
 #' `horizon` future values jointly. `hidden_units` sets the filter count in
-#' each block, and `kernel_size` controls the width of each convolution.
+#' each block, and its length determines the number of residual blocks.
+#' For example, `hidden_units = 32, dropouts = 0` creates one block with 32
+#' filters, while `hidden_units = c(64, 32), dropouts = c(0, 0)` creates two
+#' blocks with 64 and 32 filters. The default is three blocks of 32 filters.
+#' Each block has two dilated convolutional layers, plus a 1-by-1 convolution
+#' on the skip path when needed. `dropouts` must have one rate per block;
+#' unlike the recurrent models, its default has a fixed length of three, so
+#' specify it when changing the number of blocks. `kernel_size` controls the
+#' width of each convolution.
 #' Nonzero `dropouts` randomly omit convolution outputs during training;
 #' `l1` and `l2` penalize the dilated-convolution kernels. These options
 #' control model capacity and should be assessed on validation data.
@@ -43,7 +51,7 @@
 #' @param lag Positive integer number of past observations per input window.
 #' @param horizon Positive integer number of future values predicted per window.
 #' @param hidden_units Positive integer vector giving the filter count in each
-#'   residual block.
+#'   residual block; its length determines the number of blocks.
 #' @param dropouts Dropout rates in `[0, 1)`, one per block; zero or `FALSE`
 #'   disables dropout for that block.
 #' @param kernel_size Positive integer kernel size for the dilated convolutions.

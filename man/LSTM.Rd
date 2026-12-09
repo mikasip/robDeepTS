@@ -24,7 +24,7 @@ classes and minimum length.}
 \item{horizon}{Positive integer number of future values predicted per window.}
 
 \item{hidden_units}{Positive integer vector giving the units in each LSTM
-layer.}
+layer; its length determines the number of LSTM layers.}
 
 \item{dropouts}{Dropout rates in \verb{[0, 1)}, one per layer; zero or \code{FALSE}
 disables dropout for that layer.}
@@ -59,8 +59,13 @@ output at every time step to the next layer, while the final layer supplies
 only its last output to a dense head. That head predicts all \code{horizon}
 future values jointly. Thus the model learns a direct multi-step mapping
 from a history window to a forecast block rather than generating each
-forecast step with a separate output layer. \code{hidden_units} controls the
-width of each recurrent layer. Nonzero \code{dropouts} randomly omit layer
+forecast step with a separate output layer. The length of \code{hidden_units}
+determines the number of LSTM layers, and each entry sets the number of
+units in that layer. For example, \code{hidden_units = 32} creates one layer
+with 32 units, while \code{hidden_units = c(64, 32, 16)} creates three layers
+with 64, 32, and 16 units. The default is two layers of 64 units.
+If supplied, \code{dropouts} must contain one rate per layer; otherwise its
+default adapts to the number of layers. Nonzero \code{dropouts} randomly omit layer
 outputs during training to help limit overfitting, while \code{l1} and \code{l2}
 penalize the input kernels to discourage overly complex fits. These
 controls can help when capacity needs to be limited, but should be tuned
