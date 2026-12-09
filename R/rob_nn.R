@@ -60,7 +60,7 @@
 #' tuning constant is recalculated, the updated loss is used during that
 #' cleaning refit.
 #' Randomly split windows overlap and can leak information between training and
-#' validation; an independent temporal `val_data` series is preferable.
+#' validation; a separate temporal `val_data` series is preferable.
 #'
 #' With `backcast = TRUE`, a model with the same fitting settings is first
 #' trained on the reversed series. Its `lag` forecasts are reversed and
@@ -80,7 +80,7 @@
 #'   output shape `(horizon)`. This function compiles and trains the model.
 #' @param lag Positive integer number of past observations per input window.
 #' @param horizon Positive integer number of future targets per window.
-#' @param val_data Optional independent finite numeric validation series, of
+#' @param val_data Optional finite numeric validation series, of
 #'   length at least `lag + horizon`. Its windows use only this series.
 #' @param loss One of `"mse"`, `"mae"`, `"huber"`, or `"tukey_biweight"`.
 #' @param huber_delta Positive Huber transition constant; see Details.

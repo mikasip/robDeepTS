@@ -47,7 +47,7 @@ output shape \code{(horizon)}. This function compiles and trains the model.}
 
 \item{horizon}{Positive integer number of future targets per window.}
 
-\item{val_data}{Optional independent finite numeric validation series, of
+\item{val_data}{Optional finite numeric validation series, of
 length at least \code{lag + horizon}. Its windows use only this series.}
 
 \item{loss}{One of \code{"mse"}, \code{"mae"}, \code{"huber"}, or \code{"tukey_biweight"}.}
@@ -176,7 +176,7 @@ selected loss can include model regularization penalties; if a robust-loss
 tuning constant is recalculated, the updated loss is used during that
 cleaning refit.
 Randomly split windows overlap and can leak information between training and
-validation; an independent temporal \code{val_data} series is preferable.
+validation; a separate temporal \code{val_data} series is preferable.
 
 With \code{backcast = TRUE}, a model with the same fitting settings is first
 trained on the reversed series. Its \code{lag} forecasts are reversed and

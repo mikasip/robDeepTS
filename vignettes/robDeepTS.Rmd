@@ -17,7 +17,7 @@ The package `robDeepTS` implements long-short term memory [LSTM, @HochreiterSchm
 gated recurrent unit [GRU, @cho2014gru],
 temporal convolutional network [TCN, @bai2018tcn] models and their robust variants,
 that use median/MAD scaling, robust loss functions and iterative data cleaning. 
-The vignette illustrates usage with forecasting and outlier detection examples using
+The vignette illustrates their usage with forecasting and outlier detection examples using
 simulated and real-world electricity demand data.
 
 ## Models and robustness

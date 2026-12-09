@@ -13,7 +13,7 @@ test_that("windows and validation reject malformed inputs", {
     expect_error(TCN(1:10, lag = 3, hidden_units = c(2, 0), dropouts = c(0, 0)), "hidden_units")
 })
 
-test_that("all architectures forecast and support independent detection", {
+test_that("all architectures forecast and support separate detection", {
     skip_without_tensorflow()
     set.seed(51)
     series <- as.numeric(stats::arima.sim(list(ar = 0.6), n = 55))
