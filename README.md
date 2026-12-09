@@ -24,8 +24,7 @@ Python environment containing Python Keras, TensorFlow and NumPy as well.
 
 ### Recommended setup: a separate Python environment
 
-On Windows, install 64-bit Python 3.12 and the
-[Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
+On Windows, install 64-bit Python 3.12.
 Then start a **fresh R session** and run the following once. This creates a
 separate environment and installs its Python dependencies together:
 
