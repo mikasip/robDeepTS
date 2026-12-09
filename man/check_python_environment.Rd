@@ -2,7 +2,7 @@
 % Please edit documentation in R/python_environment.R
 \name{check_python_environment}
 \alias{check_python_environment}
-\title{Check the Python environment used by robDeepTS}
+\title{Check the Python environment for robDeepTS}
 \usage{
 check_python_environment()
 }
