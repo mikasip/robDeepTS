@@ -141,7 +141,7 @@ targets. The selected model architecture maps each window to the future
 target block. Scaling is estimated once from the original training series
 and also applied to validation data. The initial model is optimized with
 Adam using the selected loss. If validation data are supplied, training
-stops early based on validation MSE and restores the best weights.
+stops early based on the selected validation loss and restores the best weights.
 
 When \code{n_cleaning_steps} is positive, each cleaning pass uses the current
 model to predict one step ahead across the series, compares predictions
@@ -170,8 +170,11 @@ For a one-step model this is the one-step residual MAD; for a multi-step
 model it is the pooled MAD of all forecast errors on the current training
 windows. Setting the flag to \code{FALSE} keeps the supplied constant fixed.
 
-Validation uses early stopping on validation MSE with patience 20 and
-restores the best weights, even when a different training loss is selected.
+Validation uses early stopping on the selected validation loss with patience
+20 and restores the best weights. MSE is also reported as a metric. The
+selected loss can include model regularization penalties; if a robust-loss
+tuning constant is recalculated, the updated loss is used during that
+cleaning refit.
 Randomly split windows overlap and can leak information between training and
 validation; an independent temporal \code{val_data} series is preferable.
 

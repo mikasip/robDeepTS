@@ -86,6 +86,42 @@ test_that("fixed tuning, validation and single-lag TCN work", {
                  "val_data or validation_split")
 })
 
+test_that("early stopping uses the selected validation loss on every fit", {
+    skip_without_tensorflow()
+    monitors <- character()
+    early_stopping <- get("callback_early_stopping", envir = asNamespace("robDeepTS"))
+    local_mocked_bindings(
+        callback_early_stopping = function(...) {
+            callback <- early_stopping(...)
+            monitors <<- c(monitors, callback$monitor)
+            callback
+        },
+        .package = "robDeepTS"
+    )
+    set.seed(31)
+    series <- as.numeric(stats::arima.sim(list(ar = 0.5), n = 70))
+    for (loss in c("mse", "mae", "huber", "tukey_biweight")) {
+        for (cleaning_steps in 0:1) {
+            monitors <- character()
+            model <- LSTM(series[1:50], lag = 3, hidden_units = 3, dropouts = 0,
+                          l1 = 0, l2 = 0, loss = loss, val_data = series[51:70],
+                          n_epochs = 3, n_cleaning_steps = cleaning_steps,
+                          verbose = 0, seed = 9)
+            expect_equal(monitors, rep("val_loss", cleaning_steps + 1L))
+            validation <- (series[51:70] - model$location_data) / model$scale_data
+            windows <- robDeepTS:::make_xy(validation, 3, 1)
+            evaluation <- keras3::evaluate(model$model, windows$X, windows$Y, verbose = 0)
+            expect_equal(as.numeric(evaluation$loss), min(model$history$metrics$val_loss),
+                         tolerance = 1e-5)
+        }
+    }
+    monitors <- character()
+    LSTM(series, lag = 3, hidden_units = 3, dropouts = 0, loss = "mae",
+         validation_split = 0.2, n_epochs = 1, n_cleaning_steps = 1,
+         verbose = 0, seed = 9)
+    expect_equal(monitors, c("val_loss", "val_loss"))
+})
+
 test_that("the shared trainer is exported and accepts a custom architecture", {
     expect_true("rob_nn" %in% getNamespaceExports("robDeepTS"))
     expect_error(rob_nn(1:10, function(lag, horizon) NULL, lag = 0), "lag")

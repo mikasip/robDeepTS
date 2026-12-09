@@ -111,6 +111,3 @@ forecasting and detection examples. The help pages for `LSTM`, `GRU`, and
 robustness options and can also train a caller-supplied Keras model. This is an
 early package version: interfaces may change, and neural-network forecasts
 depend on model choices and training.
-
-Package help and the namespace are generated from roxygen2 comments. After
-editing them, run `roxygen2::roxygenise()` from the package directory.

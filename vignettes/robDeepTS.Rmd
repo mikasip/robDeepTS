@@ -9,9 +9,16 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r setup, include=FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
-```
+
+
+## Introduction
+
+The package `robDeepTS` implements long-short term memory [LSTM, @HochreiterSchmidhuber1997], 
+gated recurrent unit [GRU, @cho2014gru],
+temporal convolutional network [TCN, @bai2018tcn] models and their robust variants,
+that use median/MAD scaling, robust loss functions and iterative data cleaning. 
+The vignette illustrates usage with forecasting and outlier detection examples using
+simulated and real-world electricity demand data.
 
 ## Models and robustness
 
@@ -59,119 +66,162 @@ parameters and their precise behavior.
 
 For model selection, a separate `val_data` time series is preferable to a
 random `validation_split`: overlapping windows can share observations across
-the random split. Validation early stopping monitors MSE, even when training
-uses another loss. Forecast evaluation should use observations held out after
-the training period, not the in-sample fitted residuals used for cleaning.
+the random split. Validation early stopping monitors the selected loss,
+including any model regularization penalties. Forecast evaluation should use
+observations held out after the training period, not the in-sample fitted
+residuals used for cleaning.
 
 ## Simulated forecasting
 
 This example uses a slowly changing AR process with a smooth trend. The neural
 networks need a working TensorFlow installation; training results can vary
-across hardware and TensorFlow versions. The small number of epochs keeps the
-example short, not necessarily accurate.
+across hardware and TensorFlow versions. These settings illustrate the
+workflow rather than establishing forecast accuracy.
 
-```{r}
+
+``` r
 library(robDeepTS)
-set.seed(2026)
-n <- 200
+set.seed(1)
+n <- 500
 h <- 10
+out_n <- 9
+out_size <- 3
 tt <- seq_len(n + h)
 noise <- rnorm(n + h, sd = 0.6)
 y <- numeric(n + h)
 y[1] <- noise[1]
 for (i in 2:length(y)) {
-  y[i] <- (0.4 + 0.2 * cos(2 * pi * i / (n + h))) * y[i - 1] + noise[i]
+  y[i] <- (0.4 + 0.3 * cos(2 * pi * i / (n + h))) * y[i - 1] + noise[i]
 }
-y <- y + 2 * cos(2 * pi * tt / (n + h))
+y <- y + 2 * cos(10 * pi * tt / (n + h))
 train_clean <- y[1:n]
 train <- train_clean
-train[c(n - 3, n)] <- train[c(n - 3, n)] + c(2.5, 3)
+out_pos <- sample(17:(n - 1), out_n)
+train[out_pos] <- train[out_pos] + out_size
+train[n] <- train[n] + out_size
 plot(tt[1:n], train, type = "l", xlab = "Time", ylab = "Value")
-points(c(n - 3, n), train[c(n - 3, n)], col = "red", pch = 19)
+points(c(out_pos, n), train[c(out_pos, n)], col = "red", pch = 19)
 ```
 
-Fit the same architecture with ordinary and robust settings. The baseline uses
-mean/standard-deviation scaling, MSE and no cleaning; the robust version uses
-median/MAD scaling, Huber loss and one cleaning pass. More cleaning steps,
+![Simulated training series with added deviations (red).](figures/robDeepTS-simulation-data-1.png)
+
+Fit the same 32-unit architecture with ordinary and robust settings. The
+baseline uses mean/standard-deviation scaling, MSE, no cleaning, and 60 epochs.
+The robust version uses median/MAD scaling, Huber loss and one cleaning pass,
+with 30 epochs in each fit. More cleaning steps,
 `loss = "tukey_biweight"`, and the `hampel_k1`, `hampel_k2`, and `hampel_k3`
 arguments provide other choices.
 
-```{r}
-ordinary <- LSTM(train, lag = 8, hidden_units = 8, dropouts = 0,
+
+``` r
+ordinary <- LSTM(train, lag = 20, hidden_units = 32, dropouts = 0,
                  stand_method = "norm", loss = "mse", n_cleaning_steps = 0,
-                 n_epochs = 3, verbose = 0, seed = 17)
-robust <- LSTM(train, lag = 8, hidden_units = 8, dropouts = 0,
+                 n_epochs = 60, verbose = 0, seed = 17)
+robust <- LSTM(train, lag = 20, hidden_units = 32, dropouts = 0,
                stand_method = "robust", loss = "huber", n_cleaning_steps = 1,
-               n_epochs = 3, verbose = 0, seed = 17)
+               n_epochs = 30, verbose = 0, seed = 17)
 ordinary
+#> Robust forecasting model: LSTM 
+#> Observations: 500   Lag: 20   Horizon: 1 
+#> Loss: mse   Scaling: norm   Cleaning steps: 0
 summary(robust)
+#> Model: LSTM 
+#> Observations: 500   Lag: 20   Horizon: 1 
+#> Loss: huber   Scaling: robust   Cleaning steps: 1 
+#> In-sample one-step MAE: 0.6461625   RMSE: 0.8807194 
+#> Residual MAD (original units): 0.7268547
 ```
 
 Forecasts default to the training tail: the robust model uses the cleaned tail.
 You can instead provide a `history` vector, in original units. Forecasts longer
 than the trained `horizon` are formed by recursively chaining prediction blocks.
 
-```{r}
+
+``` r
 forecast <- data.frame(
   observed = y[n + seq_len(h)],
   ordinary = predict(ordinary, steps_ahead = h),
   robust = predict(robust, steps_ahead = h)
 )
 forecast
+#>     observed ordinary   robust
+#> 1  1.4574809 2.101349 1.871462
+#> 2  1.4141896 2.134974 1.915568
+#> 3  0.8638886 2.245225 2.006164
+#> 4  1.2053715 2.191619 1.976770
+#> 5  2.0395189 2.135356 1.940783
+#> 6  2.9894701 2.250874 1.948469
+#> 7  1.8770177 2.299785 2.003715
+#> 8  1.7728326 2.309168 2.015031
+#> 9  2.5434603 2.260889 1.975844
+#> 10 1.7145441 2.152490 1.922863
 colMeans(abs(forecast[c("ordinary", "robust")] - forecast$observed))
+#>  ordinary    robust 
+#> 0.6246290 0.5113602
 ```
 
 `GRU()` and `TCN()` accept the same shared training controls. For example:
 
-```{r}
-gru <- GRU(train, lag = 8, hidden_units = 8, dropouts = 0,
+
+``` r
+gru <- GRU(train, lag = 20, hidden_units = 32, dropouts = 0,
            loss = "huber", n_cleaning_steps = 1,
-           n_epochs = 3, verbose = 0, seed = 17)
-tcn <- TCN(train, lag = 8, hidden_units = c(8, 8), dropouts = c(0, 0),
+           n_epochs = 30, verbose = 0, seed = 17)
+tcn <- TCN(train, lag = 20, hidden_units = c(32, 32), dropouts = c(0, 0),
            loss = "tukey_biweight", n_cleaning_steps = 1,
-           n_epochs = 3, verbose = 0, seed = 17)
+           n_epochs = 30, verbose = 0, seed = 17)
 ```
 
 ## Residual-based detection
 
-For detection, generate a separate series and add relatively small deviations.
-A threshold of 2.5 means 2.5 times the training residual MAD, not a significance
-level. New observations are Hampel-cleaned before entering subsequent windows;
-set `clean_history = FALSE` to use raw histories. By default, an additional
-reversed-series model is fitted to backcast a history for scoring the first
-`lag` observations. This adds a full fit and uses future data, so it is not
-an online diagnostic. Here `backcast = FALSE` keeps the example short and
-leaves the first `lag` observations unscored. The forward model and its
-residual scale are not refitted on new data.
+`detect_outliers()` identifies observations with large one-step prediction
+residuals. With no `data` argument, it scores the original training series
+used to fit the model. The robust model's fitted values use cleaned histories,
+but residuals compare them with the original observations. This is an
+in-sample diagnostic.
 
-```{r}
-set.seed(2027)
-detection_data <- train_clean
-added <- c(60, 110, 160)
-detection_data[added] <- detection_data[added] + c(1.7, -1.7, 1.7)
-ordinary_flags <- detect_outliers(ordinary, threshold = 2.5, data = detection_data, backcast = FALSE)
-robust_flags <- detect_outliers(robust, threshold = 2.5, data = detection_data, backcast = FALSE)
+Here a threshold of 3 flags absolute residuals greater than three times the
+training residual MAD; it is not a significance level. Setting
+`backcast = FALSE` avoids fitting an additional reversed-series model, so the
+first `lag` observations are not scored.
+
+
+``` r
+ordinary_flags <- detect_outliers(ordinary, threshold = 3, backcast = FALSE)
+robust_flags <- detect_outliers(robust, threshold = 3, backcast = FALSE)
+added <- sort(c(out_pos, n))
 data.frame(index = added,
            ordinary = ordinary_flags$outlier[added],
            robust = robust_flags$outlier[added])
-plot(detection_data, type = "l", xlab = "Time", ylab = "Value")
-points(added, detection_data[added], col = "orange", pch = 19)
+#>    index ordinary robust
+#> 1    144     TRUE   TRUE
+#> 2    190     TRUE   TRUE
+#> 3    199     TRUE   TRUE
+#> 4    234     TRUE   TRUE
+#> 5    392     TRUE   TRUE
+#> 6    423     TRUE   TRUE
+#> 7    479     TRUE   TRUE
+#> 8    482    FALSE   TRUE
+#> 9    485     TRUE   TRUE
+#> 10   500     TRUE   TRUE
+plot(train, type = "l", xlab = "Time", ylab = "Value")
+points(added, train[added], col = "blue", pch = 19)
 points(robust_flags$index[which(robust_flags$outlier)],
        robust_flags$observation[which(robust_flags$outlier)], col = "red", pch = 1)
 ```
 
+![Training data with injected deviations (blue) and robust-model flags (red circles).](figures/robDeepTS-detection-data-1.png)
+
 Orange points are the injected deviations; red circles are robust-model flags.
 This single simulated example does not establish that either method detects
 outliers better. Tuning the threshold changes the sensitivity and false alarm
-rate. With no `data` argument, `detect_outliers(robust, threshold = 2.5, backcast = FALSE)` scores
-the original training observations, using cleaned training histories.
+rate.
 
 ## Electricity load forecasting
 
 The `forecast` package provides `taylor`, a series of half-hourly electricity
-demand in England and Wales, supplied by James W. Taylor and discussed in
-Taylor (2003), "Short-term electricity demand forecasting using double
-seasonal exponential smoothing". It contains 12 weeks of measurements in
+demand in England and Wales, supplied by James W. Taylor and discussed by
+@taylor2003. It contains 12 weeks of measurements in
 megawatts. The last 48 observations (one day) are held out for evaluation and
 the robust LSTM model is fitted on the preceding observations. 
 Install `forecast` and `ggplot2` to run the example.
@@ -182,7 +232,8 @@ is produced recursively: each prediction is fed back into the input for the
 next half-hour. The cleaning pass refits the model and adds to the training
 time. Set `verbose = 1` to see training progress when running this example.
 
-```{r}
+
+``` r
 library(ggplot2)
 
 x <- forecast::taylor
@@ -201,7 +252,8 @@ load for the following 24 hours. Hours are relative to the plotted window.
 This is one holdout period, so it is not sufficient on its own to establish
 forecast accuracy or compare models.
 
-```{r}
+
+``` r
 plot_data <- data.frame(
   hour = c((1:96) / 2, (97:144) / 2, (97:144) / 2),
   value = c(tail(x_train, 96), x_test, as.numeric(rob_lstm_pred)),
@@ -216,3 +268,7 @@ ggplot(plot_data, aes(x = hour, y = value, color = series, linetype = series)) +
   labs(x = "Hour", y = "Electricity demand (MW)", color = NULL, linetype = NULL) +
   theme_minimal()
 ```
+
+![Observed and LSTM-predicted electricity demand for the held-out day, following 48 hours of training data.](figures/robDeepTS-load-forecast-1.png)
+
+## References

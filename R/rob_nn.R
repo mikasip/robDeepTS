@@ -25,7 +25,7 @@
 #' target block. Scaling is estimated once from the original training series
 #' and also applied to validation data. The initial model is optimized with
 #' Adam using the selected loss. If validation data are supplied, training
-#' stops early based on validation MSE and restores the best weights.
+#' stops early based on the selected validation loss and restores the best weights.
 #'
 #' When `n_cleaning_steps` is positive, each cleaning pass uses the current
 #' model to predict one step ahead across the series, compares predictions
@@ -54,8 +54,11 @@
 #' model it is the pooled MAD of all forecast errors on the current training
 #' windows. Setting the flag to `FALSE` keeps the supplied constant fixed.
 #'
-#' Validation uses early stopping on validation MSE with patience 20 and
-#' restores the best weights, even when a different training loss is selected.
+#' Validation uses early stopping on the selected validation loss with patience
+#' 20 and restores the best weights. MSE is also reported as a metric. The
+#' selected loss can include model regularization penalties; if a robust-loss
+#' tuning constant is recalculated, the updated loss is used during that
+#' cleaning refit.
 #' Randomly split windows overlap and can leak information between training and
 #' validation; an independent temporal `val_data` series is preferable.
 #'
@@ -255,7 +258,7 @@ rob_nn <- function(data, model_constructor, lag, horizon = 1, val_data = NULL, l
     }
     callbacks_for <- function(validation_data) {
         if (is.null(validation_data)) list() else list(
-            callback_early_stopping(monitor = "val_mse", patience = 20, restore_best_weights = TRUE)
+            callback_early_stopping(monitor = "val_loss", patience = 20, restore_best_weights = TRUE)
         )
     }
     # one-step-ahead predictions (first output) for every position of a series
