@@ -19,7 +19,9 @@ python_check_output <- function(status, output) {
 #' the Keras TensorFlow backend in a separate Python process and in the current
 #' R session. This may take time and may cause reticulate to create its managed
 #' environment. A successful check does not guarantee that model training will
-#' work on every machine. Python cannot be changed after initialization; select
+#' work on every machine. Python 3.10 to 3.12 is supported, with 3.12
+#' recommended. Python cannot be changed after
+#' initialization; select
 #' another environment in a fresh R session.
 #'
 #' The check runs automatically when the package is attached interactively

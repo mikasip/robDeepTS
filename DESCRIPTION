@@ -10,7 +10,7 @@ Authors@R: c(
            comment = c(ORCID = "0000-0002-3758-8501")),
     person("Sara", "Taskinen", role = "aut",
            comment = c(ORCID = "0000-0001-9470-7258")))
-Description: Robust deep learning tools for univariate time series forecasting and residual-based outlier detection using long short-term memory networks (LSTM; Hochreiter and Schmidhuber, 1997, <doi:10.1162/neco.1997.9.8.1735>), gated recurrent units (GRU; Cho et al., 2014, <doi:10.3115/v1/W14-4012>), and temporal convolutional networks (TCN; Bai et al., 2018, <doi:10.48550/arXiv.1803.01271>). Includes robust scaling, loss functions, and iterative residual-based cleaning.
+Description: Robust deep learning methods for univariate time series forecasting and residual-based outlier detection based on the methodology of Sipila et al. (2026) <https://arxiv.org/abs/2612.07475>. Implements long short-term memory networks (LSTM; Hochreiter and Schmidhuber, 1997, <doi:10.1162/neco.1997.9.8.1735>), gated recurrent units (GRU; Cho et al., 2014, <doi:10.3115/v1/W14-4012>), and temporal convolutional networks (TCN; Bai et al., 2018, <doi:10.48550/arXiv.1803.01271>). Robustness is achieved through robust standardization, robust loss functions, and iterative residual-based cleaning and refitting. Also supports multi-step forecasting, backcasting, and user-defined neural network architectures.
 License: GPL-3
 Encoding: UTF-8
 Imports:

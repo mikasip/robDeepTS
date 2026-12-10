@@ -42,6 +42,14 @@ Fit a univariate long short-term memory (LSTM) network, optionally using
 robust scaling, loss, and iterative cleaning.
 }
 \details{
+The robust LSTM follows the methodology of
+\insertCite{Sipila2026;textual}{robDeepTS}, in which robustness is
+introduced through median/MAD standardization, a robust loss function,
+and iterative residual-based cleaning.
+
+See \code{\link[=rob_nn]{rob_nn()}} for the mathematical details
+and the available robustness settings.
+
 An LSTM \insertCite{HochreiterSchmidhuber1997}{robDeepTS} processes an ordered sequence one time step at a time, carrying a
 learned state forward so later predictions can depend on earlier values.
 Its cell state is an explicit path for information across the sequence.
@@ -71,13 +79,77 @@ penalize the input kernels to discourage overly complex fits. These
 controls can help when capacity needs to be limited, but should be tuned
 using validation data.
 }
+\note{
+By default, the model is fitted using robust
+standardization, Huber loss, and seven
+cleaning iterations.
+
+To fit a conventional non-robust LSTM, set
+\code{stand_method = "norm"}, \code{loss = "mse"},
+and \code{n_cleaning_steps = 0}.
+}
 \examples{
 \dontrun{
-set.seed(1)
-x <- as.numeric(arima.sim(list(ar = 0.6), n = 150))
-fit <- LSTM(x, lag = 10, loss = "huber", n_cleaning_steps = 1,
-            n_epochs = 10, verbose = 0)
-predict(fit, steps_ahead = 5)
+# Simulate an AR(1) time series
+set.seed(123)
+y <- as.numeric(arima.sim(list(ar = 0.6), n = 310))
+
+# Training and test series
+train <- y[1:300]
+test <- y[301:310]
+
+# Introduce additive outliers
+train[c(80, 150, 298)] <-
+  train[c(80, 150, 298)] + c(8, -8, 10)
+
+# Conventional LSTM
+fit_classical <- LSTM(
+  train,
+  lag = 20,
+  loss = "mse",
+  stand_method = "norm",
+  n_cleaning_steps = 0,
+  n_epochs = 20,
+  seed = 123,
+  verbose = 0
+)
+
+# Robust LSTM (one cleaning pass refits the model, so the total
+# number of training epochs is comparable)
+fit_robust <- LSTM(
+  train,
+  lag = 20,
+  loss = "huber",
+  stand_method = "robust",
+  n_cleaning_steps = 1,
+  n_epochs = 10,
+  seed = 123,
+  verbose = 0
+)
+
+# Compare forecasts
+pred_classical <- predict(
+  fit_classical, steps_ahead = 10
+)
+
+pred_robust <- predict(
+  fit_robust, steps_ahead = 10
+)
+
+# Out-of-sample MAE
+c(
+  classical = mean(abs(test - pred_classical)),
+  robust = mean(abs(test - pred_robust))
+)
+
+# Detect outliers
+flags <- detect_outliers(
+  fit_robust, threshold = 3, backcast = FALSE
+)
+
+flags[which(flags$outlier), ]
+
+plot(fit_robust, threshold = 3)
 }
 }
 \references{

@@ -24,7 +24,7 @@ rob_nn(
   cleaning_sliding_window = FALSE,
   cleaning_sliding_window_width = 50,
   clear_weights_at_cleaning = FALSE,
-  redecreasing_hampel_function = TRUE,
+  redescending_hampel_function = TRUE,
   stand_method = "robust",
   seed = NULL,
   validation_split = 0,
@@ -81,7 +81,7 @@ no greater than the number of one-step residuals.}
 \item{clear_weights_at_cleaning}{Whether to construct a fresh model before
 each cleaning refit instead of continuing from the current weights.}
 
-\item{redecreasing_hampel_function}{Whether to use the redescending Hampel
+\item{redescending_hampel_function}{Whether to use the redescending Hampel
 function rather than clipping at \code{hampel_k1}.}
 
 \item{stand_method}{\code{"robust"} for median and MAD scaling or \code{"norm"} for
@@ -121,20 +121,28 @@ configurable scaling, loss, and iterative residual-based cleaning. \code{\link[=
 arguments to this function.
 }
 \details{
+The robustification methodology follows
+\insertCite{Sipila2026;textual}{robDeepTS}, where it is described and
+evaluated for LSTM, GRU, and TCN networks.
+
 The robustness options are intended to reduce the influence of unusual
 observations on a fitted forecasting model. Robust scaling puts the series
 on a scale based on its median and median absolute deviation (MAD), while a
 robust loss can reduce the contribution of large forecast errors. Optional
-iterative cleaning uses one-step residuals and a Hampel function
-\insertCite{redescending_m_estimators}{robDeepTS} to limit
-or remove the residual contribution of extreme observations, then refits
-the model to the adjusted series. Together, these steps can make fitting
+iterative cleaning follows the idea of
+\insertCite{Gelper2010;textual}{robDeepTS}: observations with an
+implausibly large scaled one-step prediction error are pulled back towards
+their predicted values using a Hampel function
+\insertCite{Hampel1986,redescending_m_estimators}{robDeepTS}, which limits
+or removes the residual contribution of extreme observations. The model is
+then refitted to the adjusted series. Together, these steps can make fitting
 less sensitive to outliers; they do not identify every outlier or guarantee
 improved forecasts, and genuine abrupt changes can also be downweighted.
 The \code{"mse"} loss is a conventional, non-robust squared-error option;
 \code{"mae"} uses absolute error, \code{"huber"} transitions from squared to absolute
 error \insertCite{Huber1964}{robDeepTS}, and \code{"tukey_biweight"}
-bounds the contribution of sufficiently large errors.
+\insertCite{BeatonTukey1974}{robDeepTS} bounds the contribution of
+sufficiently large errors.
 
 Training windows contain \code{lag} past values and the following \code{horizon}
 targets. The selected model architecture maps each window to the future

@@ -9,7 +9,7 @@ TCN(
   lag,
   horizon = 1,
   hidden_units = c(32, 32, 32),
-  dropouts = c(0, 0, 0),
+  dropouts = rep(0, length(hidden_units)),
   kernel_size = 3,
   l1 = 0.005,
   l2 = 0.005,
@@ -45,6 +45,12 @@ Fit a univariate temporal convolutional network (TCN), optionally using
 robust scaling, loss, and iterative cleaning.
 }
 \details{
+The robustification methodology follows
+\insertCite{Sipila2026;textual}{robDeepTS},
+who also investigate its application to
+GRU and TCN architectures.
+See \code{\link[=rob_nn]{rob_nn()}} for methodological details.
+
 A TCN \insertCite{bai2018tcn}{robDeepTS} models an ordered series with
 one-dimensional convolutions rather
 than a recurrent state. Causal padding restricts each convolutional output
@@ -73,8 +79,8 @@ filters, while \verb{hidden_units = c(64, 32), dropouts = c(0, 0)} creates two
 blocks with 64 and 32 filters. The default is three blocks of 32 filters.
 Each block has two dilated convolutional layers, plus a 1-by-1 convolution
 on the skip path when needed. \code{dropouts} must have one rate per block;
-unlike the recurrent models, its default has a fixed length of three, so
-specify it when changing the number of blocks. \code{kernel_size} controls the
+its default is zero for every block, as for the recurrent models.
+\code{kernel_size} controls the
 width of each convolution.
 Nonzero \code{dropouts} randomly omit convolution outputs during training;
 \code{l1} and \code{l2} penalize the dilated-convolution kernels. These options

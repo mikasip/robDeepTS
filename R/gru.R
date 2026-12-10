@@ -3,6 +3,12 @@
 #' Fit a univariate gated recurrent unit (GRU) network, optionally using robust
 #' scaling, loss, and iterative cleaning.
 #'
+#' The robustification methodology follows
+#' \insertCite{Sipila2026;textual}{robDeepTS},
+#' who also investigate its application to
+#' GRU and TCN architectures.
+#' See [rob_nn()] for methodological details.
+#'
 #' A GRU \insertCite{cho2014gru}{robDeepTS} processes an ordered sequence one
 #' time step at a time and carries a
 #' hidden state forward. Its reset gate controls how much of the previous

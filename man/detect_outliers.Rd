@@ -40,10 +40,21 @@ Score training or new data using one-step prediction
 residuals standardized by the fitted residual MAD.
 }
 \details{
-An observation is flagged if its absolute standardized residual is strictly
-greater than \code{threshold}. The MAD is calculated around zero, with the
-default MAD consistency factor. The threshold is not a significance level
-or a guaranteed false-positive rate. For a model fitted without training
+Following \insertCite{Sipila2026;textual}{robDeepTS}, an observation is
+flagged as an outlier when its one-step prediction residual is large
+relative to the residual scale of the fitted robust model, that is, when
+
+\deqn{
+\frac{|y_t-\hat{y}_t|}{\hat{\sigma}} > c,
+}
+
+where \eqn{\hat{\sigma}} is the fitted residual MAD around zero, computed
+with the default MAD consistency factor, and \eqn{c} is the value supplied
+through \code{threshold}. The inequality is strict. The threshold is not a
+significance level or a guaranteed false-positive rate. The rule is
+designed for isolated point outliers; in the study of
+\insertCite{Sipila2026;textual}{robDeepTS} it performed less well for
+persistent pattern outliers. For a model fitted without training
 backcasting, \code{backcast = FALSE} leaves the first \code{lag} observations unscored.
 
 By default, the original training observations are scored against in-sample
@@ -86,6 +97,9 @@ fit <- LSTM(x, lag = 10, n_epochs = 10, n_cleaning_steps = 1, verbose = 0)
 flags <- detect_outliers(fit, threshold = 3, backcast = FALSE)
 flags[which(flags$outlier), ]
 }
+}
+\references{
+\insertAllCited{}
 }
 \seealso{
 \code{\link[=rob_nn]{rob_nn()}}, \link{robnn-methods}

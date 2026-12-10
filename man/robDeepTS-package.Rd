@@ -5,19 +5,52 @@
 \name{robDeepTS-package}
 \alias{robDeepTS}
 \alias{robDeepTS-package}
-\title{Robust deep learning for time series forecasting and outlier detection}
+\title{Robust Deep Learning for Time Series Forecasting
+and Outlier Detection}
 \description{
-Fit recurrent and temporal convolutional neural networks for univariate
-forecasting and residual-based outlier detection. Its model architectures
-include long short-term memory networks
-\insertCite{HochreiterSchmidhuber1997;textual}{robDeepTS}, gated recurrent
-units \insertCite{cho2014gru;textual}{robDeepTS}, and temporal convolutional
-networks \insertCite{bai2018tcn;textual}{robDeepTS}. See \code{\link[=LSTM]{LSTM()}}, \code{\link[=GRU]{GRU()}},
-\code{\link[=TCN]{TCN()}}, and \code{\link[=rob_nn]{rob_nn()}} for model fitting and \code{\link[=detect_outliers]{detect_outliers()}} for
-detection.
+The package provides robust neural network methods for
+univariate time series forecasting and outlier detection.
+The underlying robustification methodology is described by
+\insertCite{Sipila2026;textual}{robDeepTS}.
 }
+\details{
+The methodology combines robust standardization, robust
+loss functions, and iterative residual-based cleaning
+of the training series. The available architectures are long short-term
+memory networks \insertCite{HochreiterSchmidhuber1997}{robDeepTS}, gated
+recurrent units \insertCite{cho2014gru}{robDeepTS}, and temporal
+convolutional networks \insertCite{bai2018tcn}{robDeepTS}.
+
+The main functions are:
+
+\describe{
+\item{\code{\link{LSTM}}}{
+Long short-term memory networks.}
+\item{\code{\link{GRU}}}{
+Gated recurrent unit networks.}
+\item{\code{\link{TCN}}}{
+Temporal convolutional networks.}
+\item{\code{\link{rob_nn}}}{
+Robust training of user-defined neural networks.}
+\item{\code{\link{detect_outliers}}}{
+Residual-based outlier detection.}
+\item{\code{\link{check_python_environment}}}{
+Diagnostics for the Python and TensorFlow environment.}
+}
+}
+\section{Citation}{
+
+When using the package in scientific publications,
+please cite the software and the methodological paper;
+see \code{citation("robDeepTS")}.
+}
+
 \references{
 \insertAllCited{}
+}
+\seealso{
+\code{\link[=LSTM]{LSTM()}}, \code{\link[=GRU]{GRU()}}, \code{\link[=TCN]{TCN()}},
+\code{\link[=rob_nn]{rob_nn()}}, \code{\link[=detect_outliers]{detect_outliers()}}
 }
 \author{
 \strong{Maintainer}: Mika Sipilä \email{mika.e.sipila@jyu.fi} (\href{https://orcid.org/0000-0002-5912-840X}{ORCID})

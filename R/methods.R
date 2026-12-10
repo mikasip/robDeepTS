@@ -89,10 +89,21 @@ plot.robnn <- function(x, threshold = NULL, xlab = "Index", ylab = "Value", ...)
 #' Score training or new data using one-step prediction
 #' residuals standardized by the fitted residual MAD.
 #'
-#' An observation is flagged if its absolute standardized residual is strictly
-#' greater than `threshold`. The MAD is calculated around zero, with the
-#' default MAD consistency factor. The threshold is not a significance level
-#' or a guaranteed false-positive rate. For a model fitted without training
+#' Following \insertCite{Sipila2026;textual}{robDeepTS}, an observation is
+#' flagged as an outlier when its one-step prediction residual is large
+#' relative to the residual scale of the fitted robust model, that is, when
+#'
+#' \deqn{
+#' \frac{|y_t-\hat{y}_t|}{\hat{\sigma}} > c,
+#' }
+#'
+#' where \eqn{\hat{\sigma}} is the fitted residual MAD around zero, computed
+#' with the default MAD consistency factor, and \eqn{c} is the value supplied
+#' through `threshold`. The inequality is strict. The threshold is not a
+#' significance level or a guaranteed false-positive rate. The rule is
+#' designed for isolated point outliers; in the study of
+#' \insertCite{Sipila2026;textual}{robDeepTS} it performed less well for
+#' persistent pattern outliers. For a model fitted without training
 #' backcasting, `backcast = FALSE` leaves the first `lag` observations unscored.
 #'
 #' By default, the original training observations are scored against in-sample
@@ -143,6 +154,8 @@ plot.robnn <- function(x, threshold = NULL, xlab = "Index", ylab = "Value", ...)
 #'   `standardized_residual`, and logical `outlier` columns. A `time` column is
 #'   also included for time-indexed input.
 #' @seealso [rob_nn()], [robnn-methods]
+#' @references
+#' \insertAllCited{}
 #' @examples
 #' \dontrun{
 #' set.seed(1)
