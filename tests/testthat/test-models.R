@@ -86,6 +86,15 @@ test_that("fixed tuning, validation and single-lag TCN work", {
                  "val_data or validation_split")
 })
 
+test_that("default TCN dropouts adapt to the number of blocks", {
+    skip_without_tensorflow()
+    set.seed(26)
+    series <- as.numeric(stats::arima.sim(list(ar = 0.4), n = 40))
+    model <- TCN(series, lag = 4, hidden_units = c(2, 2), n_cleaning_steps = 0,
+                 n_epochs = 1, verbose = 0, seed = 26)
+    expect_true(is.finite(predict(model, 1)))
+})
+
 test_that("early stopping uses the selected validation loss on every fit", {
     skip_without_tensorflow()
     monitors <- character()

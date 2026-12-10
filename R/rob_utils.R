@@ -116,7 +116,7 @@ score_causal <- function(object, data, history, clean) {
   buffer <- (history - object$location_data) / object$scale_data
   scaled <- (data - object$location_data) / object$scale_data
   fitted <- numeric(length(data))
-  hp <- if (object$redecreasing) hampel2 else hampel1
+  hp <- if (object$redescending) hampel2 else hampel1
   for (i in seq_along(data)) {
     fitted[i] <- as.array(object$model(array(buffer, dim = c(1L, lag, 1L)),
                                        training = FALSE))[1L, 1L]
@@ -144,7 +144,7 @@ predict_new_data <- function(object, x_new) {
 # target = raw value; n_iter = number of passes.
 clean_new_data <- function(object, x_raw, from, to, error_scale = NULL, causal = FALSE, n_iter = 1) {
   lag <- object$lag; loc <- object$location_data; sc <- object$scale_data
-  hp  <- if (object$redecreasing) hampel2 else hampel1
+  hp  <- if (object$redescending) hampel2 else hampel1
   hpar <- object$hampel_pars
   resid_scale <- if (is.null(error_scale)) object$resid_scale else error_scale
   xs <- (x_raw[from:to] - loc) / sc

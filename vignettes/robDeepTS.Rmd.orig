@@ -21,7 +21,9 @@ gated recurrent unit [GRU, @cho2014gru],
 temporal convolutional network [TCN, @bai2018tcn] models and their robust variants,
 that use median/MAD scaling, robust loss functions and iterative data cleaning. 
 The vignette illustrates their usage with forecasting and outlier detection examples using
-simulated and real-world electricity demand data.
+simulated and real-world electricity demand data. The methodology, including
+the simulation study, the electricity load application, and the outlier
+detection results, is described in detail in @Sipila2026.
 
 ## Models and robustness
 
@@ -58,7 +60,7 @@ The shared trainer, `rob_nn()`, offers three complementary controls:
 
 The default redescending Hampel function clips residual magnitudes between
 `hampel_k1` and `hampel_k2`, then tapers them to zero at `hampel_k3`. Set
-`redecreasing_hampel_function = FALSE` to clip at `hampel_k1` instead. A
+`redescending_hampel_function = FALSE` to clip at `hampel_k1` instead. A
 centered rolling residual MAD can adapt the cleaning scale over time, but
 uses residuals on both sides of each point and is therefore not a causal
 online procedure. For Huber or Tukey loss, `recalculate_huber_delta = TRUE`
@@ -156,8 +158,10 @@ used to fit the model. The robust model's fitted values use cleaned histories,
 but residuals compare them with the original observations. This is an
 in-sample diagnostic.
 
-Here a threshold of 3 flags absolute residuals greater than three times the
-training residual MAD; it is not a significance level. Setting
+Here a threshold of 3 flags observations whose absolute one-step residual
+exceeds three times the training residual MAD, that is,
+\(|y_t - \hat{y}_t| / \hat{\sigma} > 3\), where \(\hat{\sigma}\) is the fitted
+residual MAD around zero. The threshold is not a significance level. Setting
 `backcast = FALSE` avoids fitting an additional reversed-series model, so the
 first `lag` observations are not scored.
 
@@ -189,7 +193,11 @@ the robust LSTM model is fitted on the preceding observations.
 Install `forecast` and `ggplot2` to run the example.
 
 The model uses the previous 48 observations (24 hours) to predict one
-half-hour ahead, with Huber loss and one cleaning pass. The one-day forecast
+half-hour ahead. The robust LSTM uses Huber loss and one cleaning pass, and
+is compared with a standard LSTM that uses mean/standard-deviation scaling,
+MSE, and no cleaning. As in the simulated example, the standard model is
+trained for twice as many epochs as each robust fit, so that the total number
+of epochs is the same. The one-day forecast
 is produced recursively: each prediction is fed back into the input for the
 next half-hour. The cleaning pass refits the model and adds to the training
 time. Set `verbose = 1` to see training progress when running this example.
@@ -205,21 +213,30 @@ x_test <- tail(x, n_test)
 rob_lstm_fit <- LSTM(x_train, lag = 48, n_epochs = 20,
                      loss = "huber", batch_size = 64, verbose = 0,
                      n_cleaning_steps = 1, seed = 1)
+std_lstm_fit <- LSTM(x_train, lag = 48, n_epochs = 40,
+                     loss = "mse", stand_method = "norm", batch_size = 64,
+                     verbose = 0, n_cleaning_steps = 0, seed = 1)
 rob_lstm_pred <- predict(rob_lstm_fit, steps_ahead = n_test)
+std_lstm_pred <- predict(std_lstm_fit, steps_ahead = n_test)
+c(standard = mean(abs(x_test - std_lstm_pred)),
+  robust = mean(abs(x_test - rob_lstm_pred)))
 ```
 
 Plot the last 48 observed training hours alongside the held-out and predicted
 load for the following 24 hours. Hours are relative to the plotted window.
 This is one holdout period, so it is not sufficient on its own to establish
-forecast accuracy or compare models.
+forecast accuracy or compare models; see @Sipila2026 for a more extensive
+evaluation.
 
-```{r load-forecast, fig.cap="Observed and LSTM-predicted electricity demand for the held-out day, following 48 hours of training data."}
+```{r load-forecast, fig.cap="Observed and predicted electricity demand for the held-out day, following 48 hours of training data."}
 plot_data <- data.frame(
-  hour = c((1:96) / 2, (97:144) / 2, (97:144) / 2),
-  value = c(tail(x_train, 96), x_test, as.numeric(rob_lstm_pred)),
+  hour = c((1:96) / 2, (97:144) / 2, (97:144) / 2, (97:144) / 2),
+  value = c(tail(x_train, 96), x_test, as.numeric(std_lstm_pred),
+            as.numeric(rob_lstm_pred)),
   series = factor(
-    c(rep("Training data", 96), rep("True", 48), rep("Predicted", 48)),
-    levels = c("Training data", "True", "Predicted")
+    c(rep("Training data", 96), rep("True", 48), rep("Standard LSTM", 48),
+      rep("Robust LSTM", 48)),
+    levels = c("Training data", "True", "Standard LSTM", "Robust LSTM")
   )
 )
 

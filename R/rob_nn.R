@@ -5,20 +5,28 @@
 #' [GRU()], and [TCN()] construct networks and pass their shared training
 #' arguments to this function.
 #'
+#' The robustification methodology follows
+#' \insertCite{Sipila2026;textual}{robDeepTS}, where it is described and
+#' evaluated for LSTM, GRU, and TCN networks.
+#'
 #' The robustness options are intended to reduce the influence of unusual
 #' observations on a fitted forecasting model. Robust scaling puts the series
 #' on a scale based on its median and median absolute deviation (MAD), while a
 #' robust loss can reduce the contribution of large forecast errors. Optional
-#' iterative cleaning uses one-step residuals and a Hampel function
-#' \insertCite{redescending_m_estimators}{robDeepTS} to limit
-#' or remove the residual contribution of extreme observations, then refits
-#' the model to the adjusted series. Together, these steps can make fitting
+#' iterative cleaning follows the idea of
+#' \insertCite{Gelper2010;textual}{robDeepTS}: observations with an
+#' implausibly large scaled one-step prediction error are pulled back towards
+#' their predicted values using a Hampel function
+#' \insertCite{Hampel1986,redescending_m_estimators}{robDeepTS}, which limits
+#' or removes the residual contribution of extreme observations. The model is
+#' then refitted to the adjusted series. Together, these steps can make fitting
 #' less sensitive to outliers; they do not identify every outlier or guarantee
 #' improved forecasts, and genuine abrupt changes can also be downweighted.
 #' The `"mse"` loss is a conventional, non-robust squared-error option;
 #' `"mae"` uses absolute error, `"huber"` transitions from squared to absolute
 #' error \insertCite{Huber1964}{robDeepTS}, and `"tukey_biweight"`
-#' bounds the contribution of sufficiently large errors.
+#' \insertCite{BeatonTukey1974}{robDeepTS} bounds the contribution of
+#' sufficiently large errors.
 #'
 #' Training windows contain `lag` past values and the following `horizon`
 #' targets. The selected model architecture maps each window to the future
@@ -101,7 +109,7 @@
 #'   no greater than the number of one-step residuals.
 #' @param clear_weights_at_cleaning Whether to construct a fresh model before
 #'   each cleaning refit instead of continuing from the current weights.
-#' @param redecreasing_hampel_function Whether to use the redescending Hampel
+#' @param redescending_hampel_function Whether to use the redescending Hampel
 #'   function rather than clipping at `hampel_k1`.
 #' @param stand_method `"robust"` for median and MAD scaling or `"norm"` for
 #'   mean and standard deviation. The selected scale must be positive.
@@ -146,7 +154,7 @@ rob_nn <- function(data, model_constructor, lag, horizon = 1, val_data = NULL, l
     huber_delta = 2, n_epochs = 20, batch_size = 64, verbose = 1, hampel_k1 = 2,
     hampel_k2 = 3, hampel_k3 = 4, recalculate_huber_delta = TRUE, tukey_c = 4.685,
     n_cleaning_steps = 7, cleaning_sliding_window = FALSE, cleaning_sliding_window_width = 50,
-    clear_weights_at_cleaning = FALSE, redecreasing_hampel_function = TRUE,
+    clear_weights_at_cleaning = FALSE, redescending_hampel_function = TRUE,
     stand_method = "robust", seed = NULL, validation_split = 0, lr_start = 0.001, lr_end = 0.0001,
     steps = 5000, model_name = "robnn", backcast = FALSE) {
     validate_integer(lag, "lag", 1)
@@ -214,7 +222,7 @@ rob_nn <- function(data, model_constructor, lag, horizon = 1, val_data = NULL, l
         "huber" = function(y_true, y_pred) { huber_loss(y_true, y_pred, delta = huber_delta) },
         "tukey_biweight" = function(y_true, y_pred) { tukey_biweight(y_true, y_pred, c = tukey_c) }
     )
-    if (redecreasing_hampel_function) {
+    if (redescending_hampel_function) {
         hampel <- hampel2
     } else {
         hampel <- hampel1
@@ -357,7 +365,7 @@ rob_nn <- function(data, model_constructor, lag, horizon = 1, val_data = NULL, l
                cleaned_data = full_cleaned_data,
                resid_scale = if (cleaning_sliding_window) tail(scale_estimators, 1) else scale_estimators,
                hampel_pars = c(hampel_k1, hampel_k2, hampel_k3),
-               redecreasing = redecreasing_hampel_function,
+               redescending = redescending_hampel_function,
                original_data = original_data, loss = loss, stand_method = stand_method,
                n_cleaning_steps = n_cleaning_steps,
                fitted_values = c(rep(NA_real_, lag), preds * scale_data + location_data),
@@ -371,7 +379,7 @@ rob_nn <- function(data, model_constructor, lag, horizon = 1, val_data = NULL, l
                    n_cleaning_steps = n_cleaning_steps, cleaning_sliding_window = cleaning_sliding_window,
                    cleaning_sliding_window_width = cleaning_sliding_window_width,
                    clear_weights_at_cleaning = clear_weights_at_cleaning,
-                   redecreasing_hampel_function = redecreasing_hampel_function,
+                   redescending_hampel_function = redescending_hampel_function,
                    stand_method = stand_method, seed = seed, validation_split = validation_split,
                    lr_start = lr_start, lr_end = lr_end, steps = steps, model_name = model_name))
     object$model_name <- model_name
