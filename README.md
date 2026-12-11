@@ -3,7 +3,7 @@
 `robDeepTS` provides robust deep learning for time series forecasting and
 outlier detection, based on the methodology of Sipilä, Croux, Nordhausen and
 Taskinen (2026), "Robust LSTM Forecasting through Iterative Outlier Cleaning"
-(<https://arxiv.org/abs/2612.07475>). It offers LSTM, GRU and temporal
+(<https://doi.org/10.48550/arXiv.2612.07475>). It offers LSTM, GRU and temporal
 convolutional network (TCN)
 models with configurable robust scaling, Huber or Tukey loss, and iterative
 Hampel cleaning. These options can also be disabled for a conventional

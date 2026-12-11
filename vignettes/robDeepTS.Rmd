@@ -1,6 +1,6 @@
 ---
 title: "robDeepTS: Robust Deep Learning for Time Series Forecasting and Outlier Detection"
-output: rmarkdown::pdf_document
+output: rmarkdown::html_vignette
 bibliography: ../inst/REFERENCES.bib
 link-citations: true
 vignette: >

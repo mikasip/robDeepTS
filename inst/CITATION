@@ -2,7 +2,7 @@ c(
   citation(auto = meta),
   bibentry(
     "Misc",
-    title = "Robust LSTM Forecasting through Iterative Outlier Cleaning",
+    title = "Robust LSTM forecasting through iterative outlier cleaning",
     author = c(
       person("Mika", "Sipilä"),
       person("Christophe", "Croux"),
@@ -13,11 +13,11 @@ c(
     eprint = "2612.07475",
     archivePrefix = "arXiv",
     primaryClass = "cs.LG",
-    url = "https://arxiv.org/abs/2612.07475",
+    doi = "10.48550/arXiv.2612.07475",
     textVersion = paste(
       "Sipilä, M., Croux, C., Nordhausen, K., and Taskinen, S. (2026).",
-      "Robust LSTM Forecasting through Iterative Outlier Cleaning.",
-      "arXiv:2612.07475. https://arxiv.org/abs/2612.07475"
+      "Robust LSTM forecasting through iterative outlier cleaning.",
+      "arXiv:2612.07475. https://doi.org/10.48550/arXiv.2612.07475"
     )
   )
 )

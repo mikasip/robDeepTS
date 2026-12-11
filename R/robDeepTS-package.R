@@ -47,6 +47,6 @@
 #' @import keras3
 #' @importFrom Rdpack reprompt
 #' @importFrom tensorflow tf
-#' @importFrom stats mad median predict sd
+#' @importFrom stats mad median predict sd is.ts
 #' @importFrom utils tail
 "_PACKAGE"

@@ -1,4 +1,5 @@
 skip_without_tensorflow <- function() {
+    skip_on_cran()
     tryCatch(tensorflow::tf_config(),
              error = function(e) skip(paste("TensorFlow unavailable:", conditionMessage(e))))
 }
