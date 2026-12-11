@@ -44,7 +44,6 @@
 #'   [rob_nn()], [detect_outliers()]
 #'
 #' @encoding UTF-8
-#' @keywords internal
 #' @import keras3
 #' @importFrom Rdpack reprompt
 #' @importFrom tensorflow tf
