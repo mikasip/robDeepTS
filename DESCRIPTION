@@ -1,7 +1,7 @@
 Package: robDeepTS
 Title: Robust Deep Learning for Time Series Forecasting and Outlier Detection
 Version: 0.1.0
-Date: 2026-12-11
+Date: 2026-12-14
 Authors@R: c(
     person("Mika", "Sipilä", email = "mika.e.sipila@jyu.fi",
            role = c("aut", "cre"), comment = c(ORCID = "0000-0002-5912-840X")),

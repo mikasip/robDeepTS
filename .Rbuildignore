@@ -3,3 +3,4 @@
 LICENSE
 ^robDeepTS-manual\.pdf$
 ^CRAN-SUBMISSION$
+^cran-comments\.md$
